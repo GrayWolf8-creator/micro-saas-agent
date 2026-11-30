@@ -29,9 +29,16 @@ test('day-pass break-even is computed from current prices', () => {
   assert.doesNotMatch(pass.body.dayPass.note, /more than \d+ times/i);
 });
 
-test('top quoted routes fall back to verdict, coin and rails', () => {
-  assert.deepEqual(sample.topQuotedPaid([]).map(r => r.kind), ['verdict', 'coin', 'rails']);
-  assert.deepEqual(sample.topQuotedPaid([{ route: 'GET /api/coin/:symbol', quotes: 1 }]).map(r => r.kind), ['verdict', 'coin', 'rails']);
+test('top quoted routes fall back to coin, rails and regime; verdict never samples', () => {
+  assert.deepEqual(sample.topQuotedPaid([]).map(r => r.route), ['GET /api/coin/:symbol', 'GET /api/rails', 'GET /api/regime']);
+  assert.deepEqual(sample.topQuotedPaid([{ route: 'GET /api/coin/:symbol', quotes: 1 }]).map(r => r.route), ['GET /api/coin/:symbol', 'GET /api/rails', 'GET /api/regime']);
+  const noVerdict = sample.topQuotedPaid([
+    { route: 'GET /api/verdict/:chain/:address', quotes: 99 },
+    { route: 'GET /api/regime', quotes: 9 },
+    { route: 'GET /api/dots', quotes: 8 },
+    { route: 'GET /api/brief', quotes: 7 }
+  ]);
+  assert.deepEqual(noVerdict.map(r => r.route), ['GET /api/regime', 'GET /api/dots', 'GET /api/brief']);
   const top = sample.topQuotedPaid([
     { route: 'GET /api/regime', quotes: 9 },
     { route: 'GET /api/dots', quotes: 8 },

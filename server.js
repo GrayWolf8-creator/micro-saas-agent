@@ -1339,7 +1339,7 @@ app.get('/api/brief', async (req, res) => {
         description: BRIEF_QUOTE,
         tags: ["daily crypto brief", "crypto brief", "crypto market regime", "daily bundle", "wavetrend"],
         serviceName: "GW8 Daily Crypto Brief",
-        example: { date: "2026-10-17", builtAt: "2026-10-17T20:05:00.000Z", asOf: "2026-10-17T20:00:00.000Z", bar: "2026-10-17T16:00:00.000Z", barClose: "2026-10-17T20:00:00.000Z", regime: { score: 3, outOf: 4 }, dots: { green: 5, red: 2 }, top10ByDotStrength: [{ name: "LINK", kind: "green", strength: 68.5 }], flowsSummary: [{ symbol: "BTC", bias: "balanced" }] },
+        example: { date: "2026-11-30", timezone: "America/Denver", builtAt: "2026-11-30T16:01:23.020Z", asOf: "2026-11-30T16:00:00.000Z", bar: "2026-11-30T12:00:00.000Z", barClose: "2026-11-30T16:00:00.000Z", regime: { score: 2, outOf: 4, checks: { etfInflows: "fail", btcQuietSupport: "fail", altsNotFreefall: "pass", noGreedChase: "pass" } }, dots: { green: 5, red: 0 }, top10ByDotStrength: [{ name: "KAITO", kind: "green", band: "outer", strength: 71.2 }, { name: "ATOM", kind: "green", band: "inner", strength: 58.9 }, { name: "TRUMP", kind: "green", band: "inner", strength: 55.4 }, { name: "XRP", kind: "none", note: "nearest oversold band, no dot", wt1: -41.2, wt2: -38.0, strength: 20.6 }], flowsSummary: [{ symbol: "BTC", bias: "large sellers dominant", largeNetUsd: -412000, buyRatio: 0.46 }, { symbol: "ETH", bias: "balanced", largeNetUsd: 18500, buyRatio: 0.51 }, { symbol: "SOL", bias: "insufficient large prints", largeNetUsd: 0, buyRatio: 0.49 }], etfCheckNote: null, disclaimer: "signal only, past performance is not indicative of future results, not financial advice" },
         deliver: () => getBrief()
     });
 });
@@ -1464,8 +1464,8 @@ app.get('/api/truck/fuel-surcharge', (req, res) => {
         routeTemplate: '/api/truck/fuel-surcharge',
         inputProps: {
             padd: { type: 'string', description: 'us or a PADD. Default 4 (Rocky Mountain).', example: '4' },
-            base: { type: 'number', description: 'Base diesel price, USD per gallon.', example: 5.5 },
-            mpg: { type: 'number', description: 'Miles per gallon.', example: 6 }
+            base: { type: 'string', pattern: '^[0-9]+(\\.[0-9]+)?$', description: 'Required. Base (pegged) diesel price, USD per gallon, 0 to 100. Without base and mpg the call is rejected and not charged.', example: '5.5' },
+            mpg: { type: 'string', pattern: '^[0-9]+(\\.[0-9]+)?$', description: 'Required. Truck miles per gallon, above 0 and at most 100.', example: '6' }
         },
         outputSchema: FUEL_OUTPUT_SCHEMA,
         example: FUEL_EXAMPLE,

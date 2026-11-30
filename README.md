@@ -2,6 +2,8 @@
 
 Pay-per-call crypto signals, token verdicts, flows and briefs. x402 USDC on Base. Signal only, not financial advice.
 
+Free routes stay free. `GET /api/brief/teaser` is today's regime only (risk-on, mixed, or risk-off, and the bar timestamp). `GET /api/sample` is a delayed BTC-only sample from the closed 4h bar before the latest. The paid brief stays `GET /api/brief` at $0.02.
+
 **Multi-rail HTTP routes.** Base, Polygon, and Solana USDC, at that route's existing price, are accepted only on these five paid HTTP routes:
 
 - `GET /api/rails`

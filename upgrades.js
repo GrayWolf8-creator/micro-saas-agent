@@ -1,8 +1,7 @@
 // upgrades.js — token safety verdict, large-flow summary, daily brief, response signing.
 // Public data only (GoPlus, DexScreener, Kraken). No API keys, no trading, no execution.
 import crypto from 'crypto';
-import { getDots, getRegime, getCoin, COINS, PAIRS_MAP } from './Signal.js';
-import { getTrack } from './track.js';
+import { getDots, getRegime, getCoin, COINS, PAIRS_MAP, PAID_BRIEF } from './Signal.js';
 import { VERDICT_PRICE_USD, DAILY_BUNDLE_PRICE_USD } from './prices.js';
 
 const DISCLAIMER = 'signal only, not financial advice';
@@ -322,7 +321,7 @@ export const BRIEF_REBUILD_DELAY_MS = 75 * 1000;
 export const BRIEF_READY_CAP_MS = 120 * 1000;
 export const TEASER_COLD_WAIT_MS = 3 * 1000;
 const WARMING = Object.freeze({ error: 'brief is still warming up, retry shortly', http: 503, retryAfter: 5, notReady: true });
-export const BRIEF_QUOTE = 'Lead product. Crypto brief refreshed on each closed Kraken 4h bar: regime score, WaveTrend dot counts, top 10 coins by dot strength, and BTC, ETH, and SOL flows. Free teaser GET /api/brief/teaser shows today\'s regime and the top 3 coin names. Daily bundle GET /api/daily ($0.025). $0.02 USDC. Signal only, not financial advice.';
+export const BRIEF_QUOTE = 'Lead product. Crypto brief refreshed on each closed Kraken 4h bar: regime score, WaveTrend dot counts, top 10 coins by dot strength, and BTC, ETH, and SOL flows. Free teaser GET /api/brief/teaser is today\'s regime only. Daily bundle GET /api/daily ($0.025). $0.02 USDC. Signal only, not financial advice.';
 const BRIEF_FRESHNESS_NOTE = 'Rebuilt for each closed Kraken 4h bar (bars close every 4 hours, on UTC hours 0, 4, 8, 12, 16, and 20). bar is that bar\'s open time, barClose and asOf are when it closed, and builtAt is when this copy was assembled. Reused until the next 4h bar closes.';
 const mtDate = (now = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Denver' }).format(now);
 export function latestClosed4hBar(now = Date.now()) {
@@ -527,79 +526,41 @@ export function regimeLabel(score) {
   return 'risk-off';
 }
 
-const dotStrength = d => (d.kind === 'green' ? 1 : -1) * Math.abs(d.wt1) * (d.band === 'outer' ? 1.25 : 1) * (d.latest ? 1.1 : 1);
+// Copy used by discovery, OpenAPI, and the free MCP tools. The paid brief stays $0.02 at GET /api/brief.
+export const FREE_TEASER_NOTE = "today's regime only";
+export const FREE_SAMPLE_NOTE = 'delayed BTC-only sample';
+export const FREE_TEASER_SUMMARY = "Free: today's regime only (risk-on, mixed, or risk-off status and the bar timestamp). Points at GET /api/brief ($0.02).";
+export const FREE_SAMPLE_SUMMARY = 'Free delayed BTC-only sample: BTC WaveTrend from the closed 4h bar before the latest (delayed, with asOf). Points at GET /api/brief ($0.02).';
+export const FREE_TEASER_TOOL = FREE_TEASER_SUMMARY + ' Signal only, not financial advice.';
+export const FREE_SAMPLE_TOOL = FREE_SAMPLE_SUMMARY + ' Signal only, not financial advice.';
 
 /**
- * Free teaser split. Shown: today's regime (score, label, check statuses) and the top 3 coins by name,
- * plus kind and band so the names are readable. Gated: strength, WaveTrend values, closes, coins after
- * the top 3, and BTC/ETH/SOL flow dollars. Kind and band stay free because a name alone does not say
- * whether the dot is green or red.
+ * Free teaser. Shown: today's regime status (risk-on, mixed, or risk-off) and the bar timestamp,
+ * plus a pointer to the paid brief. Coin names, scores, check statuses, dots, flows, and backtest
+ * numbers stay on the paid brief.
  */
-export function shapeBriefTeaser({ regime, dots, track, now = new Date() } = {}) {
-  const all = (dots && dots.bandDots) || [];
-  const ranked = [...all].sort((a, b) => Math.abs(dotStrength(b)) - Math.abs(dotStrength(a)))
-    .filter((d, i, a) => a.findIndex(x => x.name === d.name) === i);
-  const top3Dots = ranked.slice(0, 3).map(d => ({ symbol: d.name, kind: d.kind, band: d.band }));
-  const checks = regime && !regime.error ? Object.fromEntries(Object.entries(regime.checks || {}).map(([k, v]) => [k, v && v.status])) : null;
-  const g7 = track?.backtest?.summary?.green_all?.['7d'] || null;
-  const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Denver' }).format(now);
+export function shapeBriefTeaser({ regime, bar, barClose, asOf } = {}) {
+  const status = regime && !regime.error ? regimeLabel(regime.score) : null;
   return {
     free: true,
-    date,
-    asOf: now.toISOString(),
-    timezone: 'America/Denver',
-    regime: !regime || regime.error ? { error: 'unavailable' } : { score: regime.score, outOf: 4, label: regimeLabel(regime.score), checks },
-    top3: top3Dots.map(d => d.symbol),
-    dots: { green: all.filter(d => d.kind === 'green').length, red: all.filter(d => d.kind === 'red').length, asOf: (dots && dots.asOf) || null },
-    top3Dots,
-    gated: {
-      moreCoins: Math.max(0, ranked.length - top3Dots.length),
-      withheld: ['dot strength', 'wt1', 'wt2', 'close', 'coins after the top 3', 'BTC/ETH/SOL flow bias and net USD'],
-      fullBrief: 'GET /api/brief ($0.02)',
-      fullRegime: 'GET /api/regime ($0.01)',
-      bundle: 'GET /api/daily ($' + DAILY_BUNDLE_PRICE_USD + ') returns the brief and the full regime together. Separate price is $0.03.'
-    },
-    backtest7dHeadline: g7 ? {
-      label: 'simulated 90-day backtest (not a live trade log)',
-      signal: 'green_all',
-      horizon: '7d',
-      hitRatePct: g7.hitRatePct,
-      n: g7.n,
-      note: 'Past performance is not indicative of future results.'
-    } : { label: 'simulated backtest', note: 'hit-rate unavailable right now; see free GET /track' },
-    upsell: {
-      fullBrief: 'GET /api/brief — $0.02 USDC: full daily digest (top 10 dots with strength, BTC/ETH/SOL flows)',
-      dailyBundle: 'GET /api/daily — $' + DAILY_BUNDLE_PRICE_USD + ' USDC: that brief plus the full Stage 1 regime (raw values and rules). Separate price is $0.03.',
-      regime: 'GET /api/regime — $0.01 USDC: raw values and the rule behind each of the 4 checks',
-      dots: 'GET /api/dots — $0.01 USDC: every green/red WaveTrend band dot with wt1/wt2 and closes',
-      agent: 'POST /api/agent — $0.02 USDC: full Stage 1 regime + all band dots in one call'
-    },
+    regime: { status },
+    bar: bar || barClose || asOf || null,
+    paid: { ...PAID_BRIEF },
     disclaimer: 'signal only, not financial advice'
   };
 }
 
 // Teaser taken from the cached paid brief, so it does not start its own cold build.
-export function teaserFromBrief(brief, { track, now = new Date() } = {}) {
+// Dots, coin names, flows, and check detail on the brief are not copied.
+export function teaserFromBrief(brief) {
   if (!brief || brief.error || !brief.regime || brief.regime.error) return null;
-  const top = Array.isArray(brief.top10ByDotStrength) ? brief.top10ByDotStrength : [];
-  const checks = {};
-  for (const [k, v] of Object.entries(brief.regime.checks || {})) checks[k] = typeof v === 'string' ? { status: v } : v;
-  const bandDots = top.filter(d => d && (d.kind === 'green' || d.kind === 'red')).map(d => ({
-    name: d.name, kind: d.kind, band: d.band, wt1: d.wt1, latest: d.latest
-  }));
   const shaped = shapeBriefTeaser({
-    regime: { score: brief.regime.score, checks },
-    dots: { asOf: (brief.dots && brief.dots.asOf) || brief.asOf, bandDots },
-    track,
-    now: brief.builtAt ? new Date(brief.builtAt) : now
+    regime: { score: brief.regime.score },
+    bar: brief.bar,
+    barClose: brief.barClose,
+    asOf: brief.asOf
   });
-  if (brief.date) shaped.date = brief.date;
-  if (brief.asOf) shaped.asOf = brief.asOf;
-  if (brief.bar) shaped.bar = brief.bar;
-  if (brief.barClose) shaped.barClose = brief.barClose;
-  if (brief.builtAt) shaped.builtAt = brief.builtAt;
-  if (brief.dots && Number.isFinite(brief.dots.green)) shaped.dots.green = brief.dots.green;
-  if (brief.dots && Number.isFinite(brief.dots.red)) shaped.dots.red = brief.dots.red;
+  if (!shaped.regime.status) return null;
   return shaped;
 }
 
@@ -616,8 +577,7 @@ export async function getBriefTeaser() {
   if (!teaserInflight || teaserInflight.bar !== brief.bar) {
     const bar = brief.bar;
     const run = (async () => {
-      const track = await getTrack().catch(() => null);
-      const data = teaserFromBrief(brief, { track });
+      const data = teaserFromBrief(brief);
       if (!data) throw new Error('upstream unavailable');
       teaserCache = { t: Date.now(), bar, data };
       return data;

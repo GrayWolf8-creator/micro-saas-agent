@@ -20,6 +20,7 @@ globalThis.__gw8TestDailyBundle = () => ({
   disclaimer: 'signal only, not financial advice'
 });
 globalThis.__gw8TestTeaserInput = {
+  bar: '2026-11-18T16:00:00.000Z',
   regime: {
     score: 3,
     checks: {

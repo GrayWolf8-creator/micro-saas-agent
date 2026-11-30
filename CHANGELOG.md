@@ -12,6 +12,10 @@ All notable changes, architectural updates, and deployment milestones for the Sc
 
 \## \[Unreleased]
 
+### Free routes no longer preview the paid brief (2026-11-30)
+- `GET /api/brief/teaser` is today's regime only: risk-on, mixed, or risk-off, and the bar timestamp, plus a pointer to `GET /api/brief` ($0.02). Coin names, scores, dots, and flows stay on the paid brief.
+- `GET /api/sample` and MCP `get_sample` return BTC only, from the closed 4h bar before the latest, with `delayed: true` and `asOf`. ETH, SOL, LINK, XRP, and the band-dot count are not in that response. Both routes stay free.
+
 ### Receipt copy follows the signing flag, and /api/rails has an output schema (2026-11-22)
 - Docs and discovery say a paid response carries a receipt (Ed25519-signed when signing is enabled; see `/.well-known/gw8-receipt-key` `enabled`). `GET /api/rails` publishes an output schema for the JSON `buildRails` already returns, including `recommended`, `sourceStatus`, and `asOf`. Docs and schema only. No price, route, wallet, network, handler, or signing-logic change.
 

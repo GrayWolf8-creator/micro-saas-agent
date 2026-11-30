@@ -5,7 +5,10 @@
     "method": "GET",
     "path": "/api/brief",
     "priceUsd": "0.02",
-    "freeTeaser": "/api/brief/teaser"
+    "freeTeaser": "/api/brief/teaser",
+    "freeTeaserNote": "today's regime only",
+    "freeSample": "/api/sample",
+    "freeSampleNote": "delayed BTC-only sample"
   },
   "bundle": {
     "method": "GET",

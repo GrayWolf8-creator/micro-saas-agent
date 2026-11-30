@@ -22,7 +22,7 @@ export const VERDICT_TTL_SEC = 600;
 export const VERDICT_NOTE = 'Factual screen of public GoPlus and DexScreener records. CLEAR means the score is at least 75, no limiting unknown is open, and no control rule that blocks CLEAR fired. It is not a guarantee that a transfer will succeed.';
 // Kept under the CDP 500-char resource.description cap after the catalog category prefix.
 // Phrases match how paying agents search Bazaar (honeypot check, token safety, rug pull, scam token).
-export const VERDICT_BLURB = `A honeypot check and token safety screen for token security: honeypot, rug pull, rug check, scam token, and contract risk before a swap, transfer, or approval. Paid signal is CLEAR, CAUTION, AVOID, or UNKNOWN, with score, reasons, unknowns, sources, and freshness for the address you send. Free example of that JSON (not a live screen): GET /api/verdict/example. GoPlus plus DexScreener. $${VERDICT_PRICE_USD} USDC.`;
+export const VERDICT_BLURB = `One-call token safety verdict (honeypot check, rug pull, scam token, contract risk) before a swap, transfer, or approval: CLEAR, CAUTION, AVOID, or UNKNOWN, with a 0-100 score, reasons, unknowns, sources, and checkedAt. Chain and token address go in the path. GoPlus + DexScreener. Free example: GET /api/verdict/example. $${VERDICT_PRICE_USD} USDC. Bad address or failed lookup: no charge.`;
 // Bazaar resource metadata: serviceName is printable ASCII and at most 32 characters; tags are at most
 // five entries, each printable ASCII and at most 32 characters. Facilitators drop tags past five.
 // Tags are the exact phrases agents type into CDP Bazaar search. rug pull, scam token, and contract risk

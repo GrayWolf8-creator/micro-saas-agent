@@ -1,6 +1,6 @@
 # GW8 Signal API (Apify Actor)
 
-Signal-only market and public-sector data for agents and analysts, billed per result by card through Apify.
+Signal-only market and public-sector data for agents and analysts, billed per result through Apify. AI agents without an Apify account can pay in USDC over x402 through [Apify AGI](https://agi.apify.com/) (prepaid token from $1, Base or Solana) and then run this Actor with that token.
 **Not financial advice. No trading, no execution, no wallets.**
 
 Need a page as Markdown instead of a signal? Use [Agent Page Extract](https://apify.com/gw8cap/agent-page-extract).

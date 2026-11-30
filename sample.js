@@ -31,10 +31,13 @@ const PRICE = {
   'GET /api/growth/history': '0.07'
 };
 const PAID = new Set(Object.keys(PRICE));
+// A free sample of these would hand out the whole paid answer (the verdict itself), so they never rotate in.
+// The static example (GET /api/verdict/example) stays free.
+export const NO_FREE_SAMPLE = new Set(['GET /api/verdict/:chain/:address']);
 export const SAMPLE_FALLBACK = [
-  { route: 'GET /api/verdict/:chain/:address', quotes: 0, kind: 'verdict', priceUsd: VERDICT_PRICE_USD },
   { route: 'GET /api/coin/:symbol', quotes: 0, kind: 'coin', priceUsd: '0.002' },
-  { route: 'GET /api/rails', quotes: 0, kind: 'rails', priceUsd: '0.002' }
+  { route: 'GET /api/rails', quotes: 0, kind: 'rails', priceUsd: '0.002' },
+  { route: 'GET /api/regime', quotes: 0, kind: 'generic', priceUsd: PRICE['GET /api/regime'] }
 ];
 
 function kindOf(route) {
@@ -44,10 +47,10 @@ function kindOf(route) {
   return 'generic';
 }
 
-/** Rank paid routes by quote count. With no quotes, use verdict, coin and rails. */
+/** Rank paid routes by quote count. With no quotes, use coin, rails and regime. The verdict never gets a free sample. */
 export function topQuotedPaid(routes = []) {
   const ranked = (routes || [])
-    .filter(r => r && PAID.has(r.route) && Number(r.quotes) > 0)
+    .filter(r => r && PAID.has(r.route) && Number(r.quotes) > 0 && !NO_FREE_SAMPLE.has(r.route))
     .sort((a, b) => b.quotes - a.quotes || String(a.route).localeCompare(String(b.route)));
   if (ranked.length >= 3) {
     return ranked.slice(0, 3).map(r => ({ route: r.route, quotes: r.quotes, kind: kindOf(r.route), priceUsd: PRICE[r.route] }));

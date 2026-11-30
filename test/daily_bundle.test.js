@@ -25,7 +25,7 @@ test('bundle price is $0.025 and cheaper than brief plus regime', () => {
   assert.ok(Number(DAILY_BUNDLE_PRICE_USD) < 0.02 + 0.01);
 });
 
-test('teaser shows today\'s regime and the top 3 names, and gates the paid detail', () => {
+test('teaser is today\'s regime only and names no coins', () => {
   assert.equal(regimeLabel(4), 'risk-on');
   assert.equal(regimeLabel(3), 'risk-on');
   assert.equal(regimeLabel(2), 'mixed');
@@ -50,45 +50,26 @@ test('teaser shows today\'s regime and the top 3 names, and gates the paid detai
       noGreedChase: { status: 'pass' }
     }
   };
-  const evening = shapeBriefTeaser({
-    regime, dots, track: null, now: new Date('2026-11-18T06:00:00.000Z')
-  });
-  assert.equal(evening.date, '2026-11-17');
   const t = shapeBriefTeaser({
     regime,
     dots,
-    track: { backtest: { summary: { green_all: { '7d': { hitRatePct: 61, n: 40 } } } } },
-    now: new Date('2026-11-18T18:00:00.000Z')
+    bar: '2026-11-18T16:00:00.000Z',
+    track: { backtest: { summary: { green_all: { '7d': { hitRatePct: 61, n: 40 } } } } }
   });
   assert.equal(t.free, true);
-  assert.equal(t.date, '2026-11-18');
-  assert.equal(t.timezone, 'America/Denver');
-  assert.equal(t.regime.score, 3);
-  assert.equal(t.regime.outOf, 4);
-  assert.equal(t.regime.label, 'risk-on');
-  assert.equal(t.regime.checks.etfInflows, 'pass');
-  assert.equal(t.regime.checks.altsNotFreefall, 'fail');
-  assert.equal(Object.hasOwn(t.regime.checks, 'detail'), false);
-  assert.deepEqual(t.top3, ['LINK', 'AAVE', 'SOL']);
-  assert.equal(t.top3.every(name => typeof name === 'string'), true);
-  assert.deepEqual(Object.keys(t.top3Dots[0]).sort(), ['band', 'kind', 'symbol']);
-  assert.equal(t.gated.moreCoins, 1);
-  assert.ok(t.gated.withheld.includes('dot strength'));
-  assert.ok(t.gated.withheld.includes('BTC/ETH/SOL flow bias and net USD'));
-  assert.match(t.gated.bundle, /\/api\/daily/);
-  assert.match(t.gated.bundle, /0\.025/);
-  assert.match(t.upsell.dailyBundle, /\$0\.025/);
-  assert.equal(t.backtest7dHeadline.hitRatePct, 61);
-  assert.equal(t.dots.green, 3);
-  assert.equal(t.dots.red, 2);
-  const keys = new Set();
-  (function walk(v) {
-    if (!v || typeof v !== 'object') return;
-    for (const [k, child] of Object.entries(v)) { keys.add(k); walk(child); }
-  })(t);
-  for (const hidden of ['wt1', 'wt2', 'close', 'strength', 'flowsSummary', 'top10ByDotStrength', 'largeNetUsd']) {
-    assert.equal(keys.has(hidden), false, hidden);
+  assert.deepEqual(t.regime, { status: 'risk-on' });
+  assert.equal(t.bar, '2026-11-18T16:00:00.000Z');
+  assert.equal(t.paid.method, 'GET');
+  assert.equal(t.paid.path, '/api/brief');
+  assert.equal(t.paid.priceUsd, '0.02');
+  assert.equal(t.top3, undefined);
+  assert.equal(t.dots, undefined);
+  assert.equal(t.top3Dots, undefined);
+  const blob = JSON.stringify(t);
+  for (const name of ['LINK', 'AAVE', 'SOL', 'DOGE', 'ETH', 'XRP', 'BTC']) {
+    assert.equal(blob.includes(name), false, name);
   }
+  assert.doesNotMatch(blob, /wt1|strength|hitRate|score|checks|bandDot/);
 });
 
 test('daily bundle 402, stubbed paid path, and sales counter', async (t) => {
@@ -173,10 +154,13 @@ test('daily bundle 402, stubbed paid path, and sales counter', async (t) => {
 
   const teaser = await (await fetch(base + '/api/brief/teaser')).json();
   assert.equal(teaser.free, true);
-  assert.equal(teaser.regime.label, 'risk-on');
-  assert.deepEqual(teaser.top3, ['LINK', 'AAVE', 'SOL']);
-  assert.equal(Object.hasOwn(teaser.top3Dots[0], 'wt1'), false);
-  assert.match(teaser.gated.bundle, /\/api\/daily/);
+  assert.equal(teaser.regime.status, 'risk-on');
+  assert.equal(teaser.paid.path, '/api/brief');
+  assert.equal(teaser.paid.priceUsd, '0.02');
+  assert.equal(teaser.top3, undefined);
+  for (const name of ['LINK', 'AAVE', 'SOL', 'DOGE', 'ETH', 'XRP', 'BTC']) {
+    assert.equal(JSON.stringify(teaser).includes(name), false, name);
+  }
 
   const home = await (await fetch(base + '/')).json();
   assert.equal(home.lead.path, '/api/brief');

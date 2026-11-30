@@ -19,14 +19,14 @@ export const TRUST_LINE = `No charge on failure. Settles after data is ready. Ev
 
 // One line per route: what the paid call adds over the free teaser.
 const ADDS = [
-    [/^\/api\/agent/, 'Full regime checks + every WaveTrend band dot across 66 Kraken pairs (teaser: score, counts, top 3 symbols).'],
+    [/^\/api\/agent/, 'Full regime checks + every WaveTrend band dot across 66 Kraken pairs (free teaser is today\'s regime only).'],
     [/^\/api\/brief\/weekly/, 'Pushed every Monday to your webhook: regime, top dots, 7d hit rates, RWA, federal contracts.'],
-    [/^\/api\/daily$/, 'The daily brief and the full Stage 1 regime (raw values and rules) in one call. Separate price is $0.03. The teaser shows today\'s regime and the top 3 coin names.'],
-    [/^\/api\/brief/, 'Top 10 coins by dot strength with values + BTC/ETH/SOL large-print flows, refreshed on each closed 4h bar (teaser: today\'s regime and the top 3 coin names).'],
-    [/^\/api\/dots/, 'Every current band dot with wt1, bar time and close (teaser: top 3 symbols only).'],
-    [/^\/api\/regime/, 'Raw values and the rule behind each of the 4 regime checks (teaser: score only).'],
+    [/^\/api\/daily$/, 'The daily brief and the full Stage 1 regime (raw values and rules) in one call. Separate price is $0.03. The teaser is today\'s regime only.'],
+    [/^\/api\/brief/, 'Top 10 coins by dot strength with values + BTC/ETH/SOL large-print flows, refreshed on each closed 4h bar (teaser: today\'s regime only).'],
+    [/^\/api\/dots/, 'Every current band dot with wt1, bar time and close (not in the free teaser).'],
+    [/^\/api\/regime/, 'Raw values and the rule behind each of the 4 regime checks (teaser: risk-on/off status only).'],
     [/^\/api\/coin\//, 'wt1/wt2, previous values and recent band dots for this coin (cheapest paid call).'],
-    [/^\/api\/history/, 'Every dot of the 90-day simulated backtest with forward moves + hit-rate tables (teaser: one headline rate).'],
+    [/^\/api\/history/, 'Every dot of the 90-day simulated backtest with forward moves + hit-rate tables (not in the free teaser).'],
     [/^\/api\/flows\//, 'Kraken large-print buy/sell totals joined with the coin\'s WaveTrend 4h state (not in the teaser).'],
     [/^\/api\/rwa/, 'Tokenized RWA TVL, 7d flows, movers, yields and top tokens (not in the teaser).'],
     [/^\/api\/govcontracts/, 'Recent federal contract awards with ticker, amount, agency and award link (not in the teaser).'],
@@ -50,7 +50,7 @@ const ADDS = [
 export function paidAdds(url) {
     const p = (() => { try { return new URL(url, ORIGIN).pathname; } catch { return String(url || ''); } })();
     for (const [re, t] of ADDS) if (re.test(p)) return t;
-    return 'Full paid data (the free teaser shows a partial live brief).';
+    return 'Full paid data (the free teaser is today\'s regime only).';
 }
 
 /** How many per-call payments equal one day pass. The pass is cheaper after more than this many calls. */

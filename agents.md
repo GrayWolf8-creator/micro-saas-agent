@@ -27,7 +27,7 @@ Every paid response carries a receipt (Ed25519-signed when signing is enabled; s
 - `query.requestSha256` = sha256 of the canonical JSON (sorted keys, no spaces) of what you sent. It proves which request the decision was for.
 
 ## Featured: daily crypto brief
-- **GET /api/brief · $0.02 · MCP `get_daily_brief`.** Start here. Refreshed on each closed Kraken 4h bar (bars close every 4 hours, UTC-aligned): regime score, WaveTrend dot counts, top 10 coins by dot strength, and BTC/ETH/SOL Kraken large-print flows. The payload includes `builtAt`, `asOf`, `bar` (bar open), and `barClose`. If the BTC ETF flow check cannot be read, `etfCheckNote` says so in plain words and that check stays `unknown`. Free teaser `GET /api/brief/teaser` shows today's regime (score, risk-on/mixed/risk-off, check statuses) and the top 3 coins by name, plus kind and band. Strength, WaveTrend values, coins after the top 3, and the flow dollars stay on this paid call.
+- **GET /api/brief · $0.02 · MCP `get_daily_brief`.** Start here. Refreshed on each closed Kraken 4h bar (bars close every 4 hours, UTC-aligned): regime score, WaveTrend dot counts, top 10 coins by dot strength, and BTC/ETH/SOL Kraken large-print flows. The payload includes `builtAt`, `asOf`, `bar` (bar open), and `barClose`. If the BTC ETF flow check cannot be read, `etfCheckNote` says so in plain words and that check stays `unknown`. Free teaser `GET /api/brief/teaser` is today's regime only: risk-on, mixed, or risk-off, and the bar timestamp. Coin names, the score, check statuses, dots, and the flow dollars stay on this paid call.
 - **GET /api/daily · $0.025 · MCP `get_daily_bundle`.** The brief plus the full Stage 1 regime (raw values and the rule behind each check) in one call. Buying `GET /api/brief` ($0.02) and `GET /api/regime` ($0.01) separately is $0.03. Same Base USDC payTo as the brief.
 
 ## Featured: token safety (rug check, honeypot, contract risk)
@@ -102,13 +102,13 @@ Repeated calls: day pass first. POST /api/pass/day ($1.00) is cheaper after more
 | GET /api/regime | $0.01 | you need risk-on / risk-off (Stage 1 score 0-4: ETF flows, BTC support, alt breadth, Fear & Greed) |
 | GET /api/dots | $0.01 | you want every oversold/overbought WaveTrend band dot on 66 Kraken 4h pairs |
 | POST /api/agent | $0.02 | you want regime + all dots in one shot |
-| GET /api/brief | $0.02 | you want the once-a-day digest (free teaser: /api/brief/teaser) |
+| GET /api/brief | $0.02 | you want the brief (free teaser is today's regime only: /api/brief/teaser) |
 | GET /api/rs | $0.02 | you want relative strength and sector scores |
 | GET /api/flows/{symbol} | $0.02 | you want Kraken large-print buy/sell flow with WaveTrend state |
 | GET /api/kraken/listings | $0.02 | you want new Kraken USD listings from the last 30 days |
 | GET /api/history | $0.05 | you want a **simulated** 90-day hit-rate backtest |
 
-Example output (`/api/coin/BTC`, inside `signal`): `{"asOf":"…","name":"BTC","wt1":-12.4,"wt2":-10.1,…,"disclaimer":"signal only, not financial advice"}`. Free try: `GET /api/sample`.
+Example output (`/api/coin/BTC`, inside `signal`): `{"asOf":"…","name":"BTC","wt1":-12.4,"wt2":-10.1,…,"disclaimer":"signal only, not financial advice"}`. Free delayed BTC-only sample: `GET /api/sample` (the closed 4h bar before the latest, not this paid coin call).
 
 ## Also paid (not on the homepage featured tiers)
 - GET /api/rwa ($0.02). Example: `GET /api/rwa`. Tokenized RWA flows: protocol TVL, 7d change, movers, yields, top tokens.
@@ -121,4 +121,4 @@ Example output (`/api/coin/BTC`, inside `signal`): `{"asOf":"…","name":"BTC","
 - POST /api/brief/weekly/subscribe ($0.25): 4 Monday briefs by webhook.
 
 ## Free
-`/api/sample`, `/api/brief/teaser`, `/api/seller/reputation/status`, `/track`, `/api/stats`, `/api/traffic`, `/api/sales`, `/api/proof/pubkey`, `/api/receipt/verify`, `/llms.txt`, `/openapi.json`, `/.well-known/x402`, `/.well-known/agent.json`, `/.well-known/agent-card.json`.
+`/api/brief/teaser` is today's regime only. `/api/sample` is a delayed BTC-only sample. Also free: `/api/seller/reputation/status`, `/track`, `/api/stats`, `/api/traffic`, `/api/sales`, `/api/proof/pubkey`, `/api/receipt/verify`, `/llms.txt`, `/openapi.json`, `/.well-known/x402`, `/.well-known/agent.json`, `/.well-known/agent-card.json`.

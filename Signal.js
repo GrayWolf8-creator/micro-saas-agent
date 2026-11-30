@@ -279,6 +279,9 @@ export async function getCoin(sym, opts) {
   catch (e) { return { error: 'upstream data unavailable, retry shortly' }; }
 }
 const DISCLAIMER = 'signal only, not financial advice';
+const FOUR_H_MS = 4 * 60 * 60 * 1000;
+// Pointer only. The paid brief price, path, and payment stay where they already are.
+export const PAID_BRIEF = Object.freeze({ method: 'GET', path: '/api/brief', priceUsd: '0.02' });
 
 export async function buildSignal() {
   const [stage1, wt] = await Promise.all([getStage1(), getWaveTrend()]);
@@ -287,13 +290,44 @@ export async function buildSignal() {
     disclaimer: DISCLAIMER };
 }
 
-// Free teaser: Stage 1 statuses, core WaveTrend values, band-dot count (no names).
+// Free sample: BTC WaveTrend from the closed 4h bar before the latest one.
+// prevWt1/prevWt2 are that prior bar. asOf is when it closed (the latest bar's open on a UTC 4h grid), so the sample is about 4h behind the newest close.
+// ETH/SOL/LINK/XRP, the latest bar, stage-1 checks, and the band-dot count stay off this response.
+export function delayedBtcSample(row) {
+  if (!row || row.name !== 'BTC' || row.error) return null;
+  if (typeof row.prevWt1 !== 'number' || typeof row.prevWt2 !== 'number') return null;
+  const latestOpen = Date.parse(row.barOpen);
+  if (!Number.isFinite(latestOpen)) return null;
+  return {
+    free: true,
+    sample: true,
+    delayed: true,
+    coin: 'BTC',
+    bar: new Date(latestOpen - FOUR_H_MS).toISOString(),
+    asOf: new Date(latestOpen).toISOString(),
+    wt1: row.prevWt1,
+    wt2: row.prevWt2,
+    paid: { ...PAID_BRIEF },
+    disclaimer: DISCLAIMER
+  };
+}
+
+export function sampleFromWaveTrend(wt) {
+  const rows = [...(wt && wt.core || []), ...(wt && wt.others || [])];
+  const btc = rows.find(c => c && c.name === 'BTC' && !c.error);
+  return delayedBtcSample(btc);
+}
+
 export async function buildSample() {
-  const s = await buildSignal();
-  return { timestamp: s.timestamp, sample: true,
-    stage1: { score: s.stage1.score, outOf: 4, checks: Object.fromEntries(Object.entries(s.stage1.checks).map(([k, v]) => [k, v.status])) },
-    wavetrend: { core: s.wavetrend.core.map(c => ({ name: c.name, wt1: c.wt1, wt2: c.wt2 })), bandDotCount: s.wavetrend.bandDots.length, bandDots: 'free teaser: GET /api/brief/teaser; paid dots: GET /api/dots ($0.01); full: POST /api/agent ($0.02)' },
-    disclaimer: DISCLAIMER };
+  if (process.env.GW8_TEST_HOOKS === '1' && globalThis.__gw8TestWaveTrend) {
+    const sample = sampleFromWaveTrend(globalThis.__gw8TestWaveTrend);
+    if (!sample) throw new Error('upstream data unavailable, retry shortly');
+    return sample;
+  }
+  const wt = await getWaveTrend();
+  const sample = sampleFromWaveTrend(wt);
+  if (!sample) throw new Error('upstream data unavailable, retry shortly');
+  return sample;
 }
 
 // Never throws (used after a payment has settled).

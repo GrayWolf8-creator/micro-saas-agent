@@ -29,7 +29,7 @@ Prices are the four live pay-per-event names. `value` and `growth` feeds use tho
 | `growth-history` | Weekly growth-lane snapshots and first week each rule passed | $0.07 | `history-result` |
 
 **No charge on failure:** a result is charged only when data comes back. Upstream errors are pushed as `ok: false` items and not charged.
-Free preview (no account): https://micro-saas-agent.onrender.com/api/brief/teaser · Track record: https://micro-saas-agent.onrender.com/track
+Free preview (no account): today's regime only at https://micro-saas-agent.onrender.com/api/brief/teaser · Delayed BTC-only sample: https://micro-saas-agent.onrender.com/api/sample · Track record: https://micro-saas-agent.onrender.com/track
 
 ## Run
 The Actor is a short HTTPS client. It does not open a browser.

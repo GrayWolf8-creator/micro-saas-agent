@@ -328,7 +328,7 @@ describe('paid x402 products', { concurrency: false }, () => {
       return JSON.parse(Buffer.from(r.headers.get('payment-required'), 'base64').toString('utf8'));
     };
     const old = await challenge('/api/verdict/base/' + ADDR);
-    assert.equal(old.accepts[0].amount, '5000');
+    assert.equal(old.accepts[0].amount, '10000');
     const deep = await challenge('/api/verdict-deep/base/' + ADDR);
     const alias = await challenge('/api/honeypot-deep/base/' + ADDR);
     const brief = await challenge('/api/token-brief/base/' + ADDR);
@@ -368,11 +368,11 @@ describe('paid x402 products', { concurrency: false }, () => {
     assert.equal(paid[7].path, '/api/signals/crypto-bottom');
     assert.equal(paid[0].price, '0.02');
     assert.equal(paid[1].price, '0.025');
-    assert.equal(paid[2].price, '0.005');
+    assert.equal(paid[2].price, '0.01');
     assert.equal(paid[4].price, '0.03');
     assert.equal(paid[6].price, '0.02');
     assert.equal(paid[7].price, '0.01');
-    assert.equal(doc.paths['/api/verdict/{chain}/{address}'].get['x-payment-info'].price.amount, '0.005');
+    assert.equal(doc.paths['/api/verdict/{chain}/{address}'].get['x-payment-info'].price.amount, '0.01');
     assert.equal(doc.paths['/api/brief'].get['x-payment-info'].price.amount, '0.02');
     assert.equal(doc.paths['/api/daily'].get['x-payment-info'].price.amount, '0.025');
 

@@ -21,7 +21,7 @@ function keys() {
 test('bundle price is $0.025 and cheaper than brief plus regime', () => {
   assert.equal(DAILY_BUNDLE_PRICE_USD, '0.025');
   assert.equal(usdAtomic(DAILY_BUNDLE_PRICE_USD), '25000');
-  assert.equal(VERDICT_PRICE_USD, '0.005');
+  assert.equal(VERDICT_PRICE_USD, '0.01');
   assert.ok(Number(DAILY_BUNDLE_PRICE_USD) < 0.02 + 0.01);
 });
 
@@ -176,7 +176,7 @@ test('daily bundle 402, stubbed paid path, and sales counter', async (t) => {
   assert.equal(paidPaths[0], '/api/brief');
   assert.equal(paidPaths[1], '/api/daily');
   assert.equal(doc.paths['/api/daily'].get['x-payment-info'].price.amount, '0.025');
-  assert.equal(doc.paths['/api/verdict/{chain}/{address}'].get['x-payment-info'].price.amount, '0.005');
+  assert.equal(doc.paths['/api/verdict/{chain}/{address}'].get['x-payment-info'].price.amount, '0.01');
   assert.equal(doc.paths['/api/regime'].get['x-payment-info'].price.amount, '0.01');
   assert.match(doc.info['x-guidance'], /^Day pass first/);
   assert.match(doc.info.description, /GET \/api\/brief/);

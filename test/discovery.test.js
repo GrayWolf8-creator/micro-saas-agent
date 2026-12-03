@@ -32,8 +32,8 @@ test('agent card, docs, openapi, and x402 list every paid route, brief first', a
   assert.equal(paid[1].price, '0.025');
   const verdict = paid.find(p => p.path === '/api/verdict/{chain}/{address}');
   const honey = paid.find(p => p.path === '/api/honeypot/{chain}/{address}');
-  assert.equal(verdict.price, '0.005');
-  assert.equal(honey.price, '0.005');
+  assert.equal(verdict.price, '0.01');
+  assert.equal(honey.price, '0.01');
   assert.equal(verdict.example, honey.example.replace('/api/honeypot/', '/api/verdict/'));
   assert.ok(paid.findIndex(p => p.path === '/api/brief') < paid.findIndex(p => p.path === '/api/verdict/{chain}/{address}'));
 

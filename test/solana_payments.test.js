@@ -134,7 +134,7 @@ test('pay page offers only the networks in the 402 and builds the documented pay
   assert.match(html, /if \(net === 'solana'\) return paySolana\(\)/);
   assert.match(html, /return payBase\(\)/);
   assert.match(html, /accepts\[0\]\.payTo/);
-  assert.match(html, /\/api\/verdict token safety verdict — \$0\.005/);
+  assert.match(html, /\/api\/verdict token safety verdict — \$0\.01/);
 });
 
 test('chosen routes list Base, then Polygon, then Solana; the flag drops Solana; a missing USDC account is not settled', async (t) => {

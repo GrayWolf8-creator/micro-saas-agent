@@ -2,7 +2,7 @@
 // P2 revert: set VERDICT_PRICE_USD back to '0.01' and DEEP_PRICE_USD back to '0.05'.
 // The honeypot alias charges VERDICT_PRICE_USD. The honeypot-deep alias charges DEEP_PRICE_USD.
 // Do not edit the atomic amount on its own, and do not change payout addresses here.
-export const VERDICT_PRICE_USD = '0.005';
+export const VERDICT_PRICE_USD = '0.01';
 export const DEEP_PRICE_USD = '0.03';
 export const RAILS_ROUTE_PRICE_USD = '0.005';
 export const FUEL_SURCHARGE_PRICE_USD = '0.005';

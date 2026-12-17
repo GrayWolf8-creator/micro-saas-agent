@@ -100,7 +100,12 @@ test('bazaar copy credits EIA and stays inside the description cap', () => {
   assert.match(d, /Source: U\.S\. EIA/);
   assert.match(d, /PADD 4/);
   assert.match(FUEL_BLURB, /\$0\.005/);
-  assert.equal(FUEL_EXAMPLE.surchargePerMile, 0.117667);
+  assert.equal(FUEL_EXAMPLE.surchargePerMile, 0.607);
+  assert.equal(FUEL_EXAMPLE.basePerGallon, 1.25);
+  assert.ok(FUEL_EXAMPLE.surchargePerMile > 0);
+  assert.match(FUEL_BLURB, /calculator/);
+  assert.match(FUEL_BLURB, /carriers/);
+  assert.match(FUEL_BLURB, /base=1\.25/);
   assert.equal(FUEL_EXAMPLE.source, 'Source: U.S. EIA');
   assert.ok(FUEL_OUTPUT_SCHEMA.required.includes('surchargePerMile'));
   assert.ok(FUEL_OUTPUT_SCHEMA.required.includes('releaseDate'));

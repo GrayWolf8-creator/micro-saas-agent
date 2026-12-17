@@ -221,10 +221,10 @@ export function buildFuelQuote(snapshot, input) {
 export const FUEL_SERVICE_NAME = 'GW8 Fuel Surcharge';
 export const FUEL_TAGS = ['eia', 'diesel', 'fuel-surcharge', 'truck', 'x402'];
 export const FUEL_PRICE_USD = FUEL_SURCHARGE_PRICE_USD;
-export const FUEL_BLURB = `U.S. EIA weekly on-highway diesel for the U.S. or a PADD (default Rocky Mountain, PADD 4): price per gallon, week-over-week change, and per-mile surcharge max(0, current - base) / mpg, plus the EIA release date. Public weekly page, no API key. Cached until the next Monday/Tuesday release. Source: U.S. EIA. ?padd=4&base=5.5&mpg=6. $${FUEL_SURCHARGE_PRICE_USD} USDC.`;
+export const FUEL_BLURB = `Live U.S. EIA weekly diesel fuel surcharge calculator for carriers: U.S. or a PADD (default Rocky Mountain, PADD 4) price per gallon, week-over-week change, and per-mile surcharge max(0, current - base) / mpg, plus the EIA release date. Read live from the public weekly EIA page, no API key. Source: U.S. EIA. Example ?padd=4&base=1.25&mpg=6. $${FUEL_SURCHARGE_PRICE_USD} USDC.`;
 export const FUEL_EXAMPLE = {
-  padd: 'padd4', region: 'Rocky Mountain (PADD4)', pricePerGallon: 6.206, previousPricePerGallon: 6.445, weekOverWeek: -0.239,
-  weekEnding: '2026-11-09', releaseDate: '2026-11-10', basePerGallon: 5.5, mpg: 6, surchargePerMile: 0.117667,
+  padd: 'padd4', region: 'Rocky Mountain (PADD4)', pricePerGallon: 4.892, previousPricePerGallon: 5.247, weekOverWeek: -0.355,
+  weekEnding: '2026-12-14', releaseDate: '2026-12-15', basePerGallon: 1.25, mpg: 6, surchargePerMile: 0.607,
   source: DIESEL_SOURCE, sourceUrl: DIESEL_URL, cached: false
 };
 export const FUEL_OUTPUT_SCHEMA = {

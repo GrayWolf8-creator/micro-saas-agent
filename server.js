@@ -723,6 +723,10 @@ app.get(['/.well-known/agent.json', '/.well-known/agent-card.json'], (req, res) 
     res.set('Cache-Control', 'public, max-age=300').json(agentCard());
 });
 app.get(RECEIPT_KEY_PATH, (req, res) => res.json(receiptKeyInfo()));
+// x402apis.com provider claim: free ownership-verification token, plain text, no redirect.
+app.get('/.well-known/x402apis.txt', (req, res) => {
+    res.type('text/plain; charset=utf-8').send('ZqjCL7ur4yRO-LdeHp7IFQ9OqyIR9X9e');
+});
 // Free receipt check (public key only). POST {payload, signature, data?} or GET ?payload=&signature=.
 app.get(VERIFY_PATH, (req, res) => res.json(verifyReceipt({ payload: req.query.payload, signature: typeof req.query.signature === 'string' ? req.query.signature.replace(/ /g, '+') : undefined })));
 app.post(VERIFY_PATH, (req, res) => { const b = req.body || {}, r = b.receipt && typeof b.receipt === 'object' ? b.receipt : b; res.json(verifyReceipt({ payload: r.payload, signature: r.signature, data: b.data })); });

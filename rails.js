@@ -186,3 +186,34 @@ export async function getRails(amount = 100) {
   }
   return { ...buildRails(amount, cache.d), cached: true };
 }
+
+// P8 8A: short "payment rails now" line for the paid brief (GET /api/brief and MCP get_daily_brief).
+// Uses the same cached public rails read as GET /api/rails at the default $100 amount. Never throws and never
+// delays the brief past RAILS_LINE_WAIT_MS; if rails data is missing the line says unavailable.
+export const RAILS_LINE_WAIT_MS = 2500;
+export function railsNowLine(r) {
+  if (!r || r.error || !r.recommended || !Array.isArray(r.rails)) return { status: 'unavailable', note: 'Live payment-rail data is unavailable right now. Full comparison: GET /api/rails ($0.002).' };
+  const best = r.rails.find(x => x.rail === r.recommended.rail) || {};
+  return {
+    status: 'ok',
+    amountUsd: r.amountUsd,
+    bestRail: r.recommended.rail,
+    feeUsd: best.feeUsd ?? null,
+    settleTime: best.settlement ?? null,
+    fastestRail: r.recommended.fastest ?? null,
+    asOf: r.asOf,
+    line: `Payment rails now ($${r.amountUsd}): cheapest ${r.recommended.rail}, fee $${best.feeUsd}, settles ${best.settlement}.`,
+    more: 'Full comparison: GET /api/rails ($0.002).'
+  };
+}
+export async function getRailsNowLine(deps = {}) {
+  const load = deps.getRails || getRails;
+  const waitMs = deps.waitMs ?? RAILS_LINE_WAIT_MS;
+  let timer;
+  const timeout = new Promise(resolve => { timer = setTimeout(() => resolve(null), waitMs); if (timer.unref) timer.unref(); });
+  try {
+    const r = await Promise.race([Promise.resolve().then(() => load(100)).catch(() => null), timeout]);
+    return railsNowLine(r);
+  } catch { return railsNowLine(null); }
+  finally { clearTimeout(timer); }
+}

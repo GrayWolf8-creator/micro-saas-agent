@@ -20,7 +20,7 @@ import { getTrack, renderTrack, logDots } from './track.js';
 import { getKrakenListings, getKrakenStatus, snapshot as krakenSnapshot } from './kraken.js';
 import { getRules, getRulesStatus } from './rules.js';
 import { getRs } from './rs.js';
-import { getRails, validAmount, RAILS_OUTPUT_SCHEMA } from './rails.js';
+import { getRails, validAmount, RAILS_OUTPUT_SCHEMA, getRailsNowLine } from './rails.js';
 import { getFacilitatorRoute, validRouteQuery, ROUTE_BLURB, ROUTE_TAGS, ROUTE_SERVICE_NAME, ROUTE_EXAMPLE, ROUTE_OUTPUT_SCHEMA } from './facilitators.js';
 import { getFuelSurcharge, validFuelQuery, FUEL_BLURB, FUEL_TAGS, FUEL_SERVICE_NAME, FUEL_EXAMPLE, FUEL_OUTPUT_SCHEMA } from './diesel.js';
 import { VERDICT_PRICE_USD, DEEP_PRICE_USD, RAILS_ROUTE_PRICE_USD, FUEL_SURCHARGE_PRICE_USD, DAILY_BUNDLE_PRICE_USD, usdAtomic } from './prices.js';
@@ -818,7 +818,7 @@ async function buildMcp() {
     await paidTool('should_i_pay', 'Payment decision: may this agent pay, plus a signed audit record', '/api/pay/should-i-pay', 'POST', PAYDECISION_PLAN.priceUsd, SHOULD_I_PAY_COPY,
         { ...spendSchema, seller: z.object({ address: z.string().optional(), endpoint: z.string().optional(), lookbackDays: z.number().int().min(1).max(90).optional() }), sellerRules: z.object({ onCaution: z.enum(['pay', 'ask_human', 'dont_pay']).optional(), onUnknown: z.enum(['pay', 'ask_human', 'dont_pay']).optional(), minScore: z.number().int().min(0).max(100).optional() }).optional() },
         undefined, a => checkShouldIPay(payBody(a)), a => validatePayDecision(payBody(a)).error || null);
-    await paidTool('get_daily_brief', 'Daily brief', '/api/brief', 'GET', '0.02', BRIEF_QUOTE, {}, undefined, () => getBrief());
+    await paidTool('get_daily_brief', 'Daily brief', '/api/brief', 'GET', '0.02', BRIEF_QUOTE, {}, undefined, () => getBriefWithRails());
     await paidTool('get_daily_bundle', 'Daily bundle', '/api/daily', 'GET', DAILY_BUNDLE_PRICE_USD, 'Daily bundle: the $0.02 brief (refreshed on each closed 4h bar) plus the full Stage 1 regime in one call. $0.025 USDC, cheaper than buying them separately ($0.03).', {}, undefined, () => getDailyBundle());
     await paidTool('get_value_score', 'Value-capture score', '/api/value/{symbol}', 'GET', VALUE_PRICES.one, 'Value-capture score for one coin: net supply, holder yield, usage class, burn-versus-held class and unlock overhang.', { symbol: z.string().regex(/^[A-Za-z0-9]{1,12}$/) }, a => `/api/value/${String(a.symbol).toUpperCase()}`, a => getValueSymbol(a.symbol), a => findCoin(a.symbol) ? null : 'unknown symbol');
     await paidTool('get_value_screen', 'Value-capture screen', '/api/value', 'GET', VALUE_PRICES.batch, 'Sortable value-capture screen for up to 25 symbols or the whole covered set.', { symbols: z.string().optional(), sort: z.enum(['score', 'yield', 'netSupply90d']).optional(), minScore: z.number().min(0).max(100).optional() }, a => { const p = new URLSearchParams(); if (a.symbols) p.set('symbols', a.symbols); if (a.sort) p.set('sort', a.sort); if (a.minScore != null) p.set('minScore', String(a.minScore)); const qs = p.toString(); return '/api/value' + (qs ? '?' + qs : ''); }, a => { const q = parseValueQuery(a); return q.error ? { error: q.error } : getValueBatch(q); }, a => parseValueQuery(a).error || null);
@@ -1325,6 +1325,14 @@ app.get('/api/flows/:symbol', (req, res) => {
         deliver: () => getFlows(sym).catch(() => ({ error: 'upstream data unavailable, retry shortly' }))
     });
 });
+// P8 8A: attach the rails line when the paid brief is served, not inside the 4h brief cache, so the line stays current.
+// Only GET /api/brief and MCP get_daily_brief use this; the daily bundle, weekly issue, marketplace brief and free teaser keep the plain brief.
+async function getBriefWithRails(opts) {
+    const brief = await getBrief(opts);
+    if (!brief || brief.error || brief.notReady || !brief.regime || brief.regime.error) return brief;
+    return { ...brief, paymentRailsNow: await getRailsNowLine() };
+}
+
 app.get('/api/brief', async (req, res) => {
     const paying = req.headers['payment-signature'] || req.headers['x-payment'] || req.headers['x-gw8-pass'];
     if (paying) {
@@ -1344,7 +1352,7 @@ app.get('/api/brief', async (req, res) => {
         tags: ["daily crypto brief", "crypto brief", "crypto market regime", "daily bundle", "wavetrend"],
         serviceName: "GW8 Daily Crypto Brief",
         example: { date: "2026-11-30", timezone: "America/Denver", builtAt: "2026-11-30T16:01:23.020Z", asOf: "2026-11-30T16:00:00.000Z", bar: "2026-11-30T12:00:00.000Z", barClose: "2026-11-30T16:00:00.000Z", regime: { score: 2, outOf: 4, checks: { etfInflows: "fail", btcQuietSupport: "fail", altsNotFreefall: "pass", noGreedChase: "pass" } }, dots: { green: 5, red: 0 }, top10ByDotStrength: [{ name: "KAITO", kind: "green", band: "outer", strength: 71.2 }, { name: "ATOM", kind: "green", band: "inner", strength: 58.9 }, { name: "TRUMP", kind: "green", band: "inner", strength: 55.4 }, { name: "XRP", kind: "none", note: "nearest oversold band, no dot", wt1: -41.2, wt2: -38.0, strength: 20.6 }], flowsSummary: [{ symbol: "BTC", bias: "large sellers dominant", largeNetUsd: -412000, buyRatio: 0.46 }, { symbol: "ETH", bias: "balanced", largeNetUsd: 18500, buyRatio: 0.51 }, { symbol: "SOL", bias: "insufficient large prints", largeNetUsd: 0, buyRatio: 0.49 }], etfCheckNote: null, disclaimer: "signal only, past performance is not indicative of future results, not financial advice" },
-        deliver: () => getBrief()
+        deliver: () => getBriefWithRails()
     });
 });
 app.get('/api/daily', (req, res) => handleX402Agent(req, res, {

@@ -321,7 +321,7 @@ export const BRIEF_REBUILD_DELAY_MS = 75 * 1000;
 export const BRIEF_READY_CAP_MS = 120 * 1000;
 export const TEASER_COLD_WAIT_MS = 3 * 1000;
 const WARMING = Object.freeze({ error: 'brief is still warming up, retry shortly', http: 503, retryAfter: 5, notReady: true });
-export const BRIEF_QUOTE = 'Lead product. Crypto brief refreshed on each closed Kraken 4h bar: regime score, WaveTrend dot counts, top 10 coins by dot strength, and BTC, ETH, and SOL flows. Free teaser GET /api/brief/teaser is today\'s regime only. Daily bundle GET /api/daily ($0.025). $0.02 USDC. Signal only, not financial advice.';
+export const BRIEF_QUOTE = 'Lead product. Crypto brief refreshed on each closed Kraken 4h bar: regime score, WaveTrend dot counts, top 10 coins by dot strength, and BTC, ETH, and SOL flows, plus a payment rails now line (cheapest rail, fee, settle time). Free teaser GET /api/brief/teaser is today\'s regime only. Daily bundle GET /api/daily ($0.025). $0.02 USDC. Signal only, not financial advice.';
 const BRIEF_FRESHNESS_NOTE = 'Rebuilt for each closed Kraken 4h bar (bars close every 4 hours, on UTC hours 0, 4, 8, 12, 16, and 20). bar is that bar\'s open time, barClose and asOf are when it closed, and builtAt is when this copy was assembled. Reused until the next 4h bar closes.';
 const mtDate = (now = new Date()) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Denver' }).format(now);
 export function latestClosed4hBar(now = Date.now()) {

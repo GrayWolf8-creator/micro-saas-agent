@@ -48,9 +48,6 @@ POST /api/pass/day ($1.00) = 24h of every paid data endpoint via X-GW8-Pass (fai
 | GET /api/brief | $0.02 |
 | GET /api/daily | $0.025 |
 | POST /api/agent | $0.02 |
-| GET /api/history (?pair=) | $0.05 |
-| GET /api/flows/{symbol} | $0.02 |
-| GET /api/kraken/listings | $0.02 |
 | GET /api/rs | $0.02 |
 | GET /api/rails (?amount=) | $0.002 |
 | GET /api/rails/route (?chain=&amount=) | $0.005 |
@@ -69,19 +66,11 @@ POST /api/pass/day ($1.00) = 24h of every paid data endpoint via X-GW8-Pass (fai
 | --- | --- |
 | GET /api/value/status (free) | $0 |
 | GET /api/growth/status (free) | $0 |
-| GET /api/value/{symbol} | $0.015 |
-| GET /api/value (?symbols=&sort=&minScore=) | $0.03 |
-| GET /api/value/{symbol}/history (?weeks=) | $0.07 |
-| GET /api/growth/{chain} | $0.015 |
-| GET /api/growth (?kind=&minRulesPassed=&triggerOnly=&minTvlUsd=) | $0.03 |
-| GET /api/growth/history (?weeks=) | $0.07 |
+
+Value and growth paid routes are not featured here. They stay live at their own prices; see the paid table above or /openapi.json.
 
 ### Access
-| Call | Price |
-| --- | --- |
-| POST /api/pass/day | $1.00 |
-| POST /api/brief/weekly/subscribe | $0.25 |
-| POST /api/alerts/subscribe | $0.50 |
+Pass, weekly and alerts routes are not featured here. They stay live at their own prices; see the paid table above or /openapi.json.
 
 ## Paid detail (what / when)
 - GET /api/verdict/:chain/:address ($0.01): token safety verdict. Bazaar service name `GW8 Token Safety Verdict`. Resource tags `token safety`, `honeypot`, `rug-pull`, `scam-token`, `contract-risk`. CDP chooses search order; the name and tags do not promise a search rank. Same honeypot check and token safety screen (token security, rug pull, rug check, scam token, contract risk). Example: `GET /api/verdict/base/0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913?fresh=0`. Same $0.01 screen, honeypot in the URL: `GET /api/honeypot/base/0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913?fresh=0`. `signal.verdict` is CLEAR, CAUTION, AVOID, or UNKNOWN, with score (null only for UNKNOWN), reasons[{code, points, detail}], unknowns[{code, detail, limitsVerdict}], sources[{name, url, status, fetchedAt}], and freshness. GoPlus token security plus DexScreener liquidity. Chains: base, ethereum, bsc, polygon, arbitrum, optimism, avalanche, linea, scroll, zksync, mantle, blast, gnosis, cronos, unichain, berachain, sonic, worldchain, abstract, soneium, story, opbnb, solana. `?fresh=1` skips the 10-minute cache. Failed lookups (both sources down, or the only source that answered had nothing on file) are 503 and are not charged. UNKNOWN means both sources answered and found no security record and no pair. CLEAR means score >= 75 with no blocking control rule and no limiting unknown. Before you pay, GET /api/verdict/example returns that JSON shape. It is an example, not a screen of the address you care about. The unpaid 402 repeats that example and does not include a live risk line for your token: a low/med/high teaser would be the paid verdict with the detail removed, and computing it hits the same GoPlus and DexScreener reads. Optional live sample when this route is in the free sample set: `?sample=1` returns score and verdict only.
@@ -122,5 +111,5 @@ POST /api/pass/day ($1.00) = 24h of every paid data endpoint via X-GW8-Pass (fai
 ## Honesty
 - History/track **backtest** = simulated.
 - Track **live log** starts empty until the first logged dot.
-- Also in the paid table above, and not on the homepage featured tiers: GET /api/rules ($0.02, example `GET /api/rules`), GET /api/rwa ($0.02, example `GET /api/rwa`), GET /api/govcontracts ($0.01, example `GET /api/govcontracts?ticker=PLTR&sector=ai`). DoD awards on /api/govcontracts lag about 90 days via USAspending.
+- Also in the paid table above, and not on the homepage featured tiers (marked "not featured"): GET /api/rules ($0.02, example `GET /api/rules`), GET /api/rwa ($0.02, example `GET /api/rwa`), GET /api/govcontracts ($0.01, example `GET /api/govcontracts?ticker=PLTR&sector=ai`), GET /api/flows/{symbol} ($0.02), GET /api/history ($0.05), GET /api/kraken/listings ($0.02), the value and growth routes ($0.015 / $0.03 / $0.07), POST /api/pass/day ($1.00), POST /api/brief/weekly/subscribe ($0.25), and POST /api/alerts/subscribe ($0.50). All stay live and callable at their own prices. DoD awards on /api/govcontracts lag about 90 days via USAspending.
 - Signal only — not financial advice, no trade execution.

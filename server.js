@@ -44,6 +44,15 @@ import { mountMarketplace } from './marketplace.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+// P5 v2 MERGE (pending GW8 approval): same-price soft pointers. The old route keeps answering at its own price;
+// no redirect. The pointer rides in the 402 JSON body (not the PAYMENT-REQUIRED header) and in the paid signal.
+const SEE_ALSO_DOTS = { method: 'GET', path: '/api/regime', priceUsd: '0.01', note: 'Same price. For the market-wide regime (risk-on or risk-off) instead of the dot list, use GET /api/regime. This route stays available.' };
+const SEE_ALSO_SPEND = { method: 'POST', path: '/api/pay/should-i-pay', priceUsd: '0.02', note: 'Same price. For the spend-policy check plus the seller reputation check in one call, use POST /api/pay/should-i-pay. This route stays available.' };
+function withSeeAlso(out, seeAlso) {
+    if (!out || typeof out !== 'object' || Array.isArray(out) || out.error) return out;
+    return { ...out, seeAlso };
+}
+
 // Version B packaging: signing is on (Ed25519). Exact lede for OpenAPI, MCP, and docs.
 // The x402 resource.description cap is 500 characters, so the 402 challenge uses the same copy trimmed to fit.
 const SHOULD_I_PAY_COPY = '[Payment decision: may this agent pay, plus a signed audit record] May this agent pay this seller, under the buyer\'s rules? One call runs the spend-policy check and the x402 seller reputation check and returns one verdict (pay / dont_pay / ask_human), the reasons, both sub-results, and a signed audit record (Ed25519 decisionReceipt plus X-GW8-Receipt / X-GW8-Receipt-Signature). Verify free at POST /api/receipt/verify; public key at GET /.well-known/gw8-receipt-key (`enabled` should be true). Deterministic; stateless; never pays anyone. Free when the seller data source is down. $0.02.';
@@ -345,9 +354,6 @@ app.get('/', (req, res) => {
                     { path: "/api/token-brief/{chain}/{address}", priceUsd: "0.02", note: "token safety plus price, token brief, trade check" },
                     { path: "/api/signals/crypto-bottom", priceUsd: "0.01", note: "crypto bottom-watch research data, not financial advice" },
                     { path: "/api/agent", method: "POST", priceUsd: "0.02" },
-                    { path: "/api/history", priceUsd: "0.05" },
-                    { path: "/api/flows/{symbol}", priceUsd: "0.02" },
-                    { path: "/api/kraken/listings", priceUsd: "0.02" },
                     { path: "/api/rs", priceUsd: "0.02" },
                     { path: "/api/rails", priceUsd: "0.002" },
                     { path: "/api/rails/route", priceUsd: RAILS_ROUTE_PRICE_USD, note: "which x402 facilitator and which rail for a payment of this size" },
@@ -363,21 +369,12 @@ app.get('/', (req, res) => {
             },
             tokenomics: {
                 free: ["/api/value/status", "/api/growth/status"],
-                paid: [
-                    { path: "/api/value/{symbol}", priceUsd: VALUE_PRICES.one },
-                    { path: "/api/value", priceUsd: VALUE_PRICES.batch },
-                    { path: "/api/value/{symbol}/history", priceUsd: VALUE_PRICES.history },
-                    { path: "/api/growth/{chain}", priceUsd: GROWTH_PRICES.one },
-                    { path: "/api/growth", priceUsd: GROWTH_PRICES.list },
-                    { path: "/api/growth/history", priceUsd: GROWTH_PRICES.history }
-                ]
+                paid: [],
+                note: "Value and growth routes are not featured here. They stay live at their own prices; see /openapi.json."
             },
             access: {
-                paid: [
-                    { path: "/api/pass/day", method: "POST", priceUsd: "1.00" },
-                    { path: "/api/brief/weekly/subscribe", method: "POST", priceUsd: "0.25" },
-                    { path: "/api/alerts/subscribe", method: "POST", priceUsd: "0.50" }
-                ]
+                paid: [],
+                note: "Pass, weekly and alerts routes are not featured here. They stay live at their own prices; see /openapi.json."
             }
         },
         free: { teaser: "/api/brief/teaser", teaserNote: FREE_TEASER_NOTE, sample: "/api/sample", sampleNote: FREE_SAMPLE_NOTE, valueStatus: "/api/value/status", growthStatus: "/api/growth/status", trackRecord: "/track", trackJson: "/api/track", stats: "/api/stats", statsHtml: "/stats.html", traffic: "/api/traffic", trafficHtml: "/traffic.html", sales: "/api/sales", proofPubkey: "/api/proof/pubkey", receiptKey: RECEIPT_KEY_PATH, receiptVerify: VERIFY_PATH, sellerReputationStatus: "/api/seller/reputation/status" },
@@ -557,7 +554,7 @@ function exampleRequestFor(p) {
 const PAID = RAW_PAID.map(p => ({ ...p, summary: withCategory(p.path, p.summary), category: categoryOf(p.path), featured: isFeatured(p.path), exampleRequest: exampleRequestFor(p) }));
 function paidCatalogMarkdown() {
     const lines = ['| # | Call | Price | What it returns | Example request |', '| --- | --- | --- | --- | --- |'];
-    PAID.forEach((p, i) => lines.push(`| ${i + 1} | \`${p.method.toUpperCase()} ${p.path}\` | $${p.price} | ${p.summary.replace(/\|/g, '/')} | \`${p.exampleRequest}\` |`));
+    PAID.forEach((p, i) => lines.push(`| ${i + 1} | \`${p.method.toUpperCase()} ${p.path}\` | $${p.price} | ${p.featured ? '' : '(not featured) '}${p.summary.replace(/\|/g, '/')} | \`${p.exampleRequest}\` |`));
     return lines.join('\n');
 }
 function serveDoc(res, file, contentType) {
@@ -772,7 +769,7 @@ async function buildMcp() {
     };
     let subV = null;
     await paidTool('get_full_signal', 'Full signal', '/api/agent', 'POST', '0.02', 'Stage 1 regime score + WaveTrend 10/21/4 on 66 Kraken 4h pairs with all band dots.', {}, undefined, () => safeSignal());
-    await paidTool('get_band_dots', 'Band dots', '/api/dots', 'GET', '0.01', 'Current WaveTrend band dots across 66 Kraken 4h USD pairs.', {}, undefined, () => getDots());
+    await paidTool('get_band_dots', 'Band dots', '/api/dots', 'GET', '0.01', 'Current WaveTrend band dots across 66 Kraken 4h USD pairs.', {}, undefined, async () => withSeeAlso(await getDots(), SEE_ALSO_DOTS));
     await paidTool('get_regime', 'Stage 1 regime detail', '/api/regime', 'GET', '0.01', 'Stage 1 crypto regime check with raw values and rules.', {}, undefined, () => getRegime());
     await paidTool('get_coin', 'WaveTrend for one coin', '/api/coin/{symbol}', 'GET', '0.002', 'WaveTrend 4h snapshot for one coin.', { symbol: z.enum(COINS) }, a => `/api/coin/${a.symbol}`, a => getCoin(a.symbol));
     await paidTool('subscribe_green_dot_alerts', 'Green-dot webhook alerts', '/api/alerts/subscribe', 'POST', ALERT_PLAN.priceUsd, `Subscribe a public https webhook to NEW green WaveTrend band dots (filter outer|inner|all, optional pairs) for ${ALERT_PLAN.days} days or ${ALERT_PLAN.maxAlerts} alerts; HMAC-signed. Args {webhookUrl, filter, pairs}.`,
@@ -809,7 +806,7 @@ async function buildMcp() {
     };
     const spendBody = a => ({ payment: a.payment, policy: a.policy });
     await paidTool('check_spend_policy', 'Spend policy: agent payment rules check, plus a signed audit record', '/api/spend/check', 'POST', SPEND_PLAN.priceUsd, SPEND_CHECK_COPY,
-        spendSchema, undefined, a => checkSpend(spendBody(a)), a => validateSpend(spendBody(a)).error || null);
+        spendSchema, undefined, a => checkSpend(spendBody(a)).then(o => withSeeAlso(o, SEE_ALSO_SPEND)), a => validateSpend(spendBody(a)).error || null);
     const repBody = a => ({ address: a.address, endpoint: a.endpoint, lookbackDays: a.lookbackDays });
     await paidTool('check_seller_reputation', 'Seller reputation: x402 seller risk check, plus a signed audit record', '/api/seller/reputation', 'POST', REPUTATION_PLAN.priceUsd, SELLER_REPUTATION_COPY,
         { address: z.string().optional().describe('seller wallet on Base, 0x...'), endpoint: z.string().optional().describe('x402 https endpoint URL'), lookbackDays: z.number().int().min(1).max(90).optional() },
@@ -1020,7 +1017,7 @@ async function handleX402Agent(req, res, product = null) {
         .set('X-402-Amount-USDC', product ? String(Number(product.amount) / 1e6) : '0.02')
         .set('X-402-Chain', 'eip155:8453')
         .set(f.headers)
-        .json({ dayPass: f.body.dayPass, ...challenge, ...(product && product.freeExample ? { freeExample: product.freeExample } : {}), gw8: f.body });
+        .json({ dayPass: f.body.dayPass, ...challenge, ...(product && product.freeExample ? { freeExample: product.freeExample } : {}), ...(product && product.seeAlso ? { seeAlso: product.seeAlso } : {}), gw8: f.body });
 }
 
 // Free public track record (backtest + live log)
@@ -1087,7 +1084,8 @@ app.get('/api/dots', (req, res) => handleX402Agent(req, res, {
     tags: ["wavetrend", "band dots", "oversold", "overbought", "kraken"],
     serviceName: "GW8 WaveTrend Dots",
     example: { asOf: "2026-10-17T20:00:00Z", bandDots: [{ name: "LINK", kind: "green", band: "inner", wt1: -54.8, bar: "2026-10-17T16:00:00.000Z", close: 11.2 }] },
-    deliver: getDots
+    seeAlso: SEE_ALSO_DOTS,
+    deliver: async () => withSeeAlso(await getDots(), SEE_ALSO_DOTS)
 }));
 app.get('/api/history', (req, res) => {
     const pair = req.query.pair ? String(req.query.pair).toUpperCase().replace(/\/USD$/, '') : null;
@@ -1503,7 +1501,8 @@ const spendProduct = (req) => ({
     bodyRequired: ["payment", "policy"],
     example: { engine: "gw8-spend-policy/1", decision: "allow", reasons: [], checks: [{ rule: "per_tx_limit", result: "pass", detail: "420 <= per-tx limit 1000" }], remaining: { perTx: "1000", rollingCapBefore: "3800", rollingCapAfter: "3380" }, decisionReceipt: { endpoint: "POST /api/spend/check", accessType: "SPEND_POLICY_DECISION", query: { decision: "allow", requestSha256: "7faa…" }, response_sha256: "…", payload: "eyJ2Ijox…", signature: "base64…", signed: true, alg: "Ed25519", verify_url: "https://micro-saas-agent.onrender.com/api/receipt/verify" } },
     precheck: async (r) => { const v = validateSpend(r.body); return v.error ? { error: v.error } : null; },
-    deliver: async () => checkSpend(req.body)
+    seeAlso: SEE_ALSO_SPEND,
+    deliver: async () => withSeeAlso(await checkSpend(req.body), SEE_ALSO_SPEND)
 });
 app.post('/api/spend/check', (req, res) => handleX402Agent(req, res, spendProduct(req)));
 quoteOnlyGet('/api/spend/check', spendProduct);

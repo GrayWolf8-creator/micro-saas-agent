@@ -50,5 +50,10 @@ export function capDescription(text, max = MAX_RESOURCE_DESCRIPTION) {
     return (sp > max * 0.6 ? cut.slice(0, sp) : cut).replace(/[\s,;:.(\[-]+$/, '') + '...';
 }
 // Still live (routes, openapi, /.well-known/x402, MCP tools) but no longer featured in /, llms.txt menus, agents.md or pay.html.
-export const UNFEATURED = ['/api/rules', '/api/rwa', '/api/govcontracts'];
+// P5 v2 TRIM (pending GW8 approval): 13 more routes leave our own menus but stay live and callable at their own prices.
+export const UNFEATURED = [
+    '/api/rules', '/api/rwa', '/api/govcontracts',
+    '/api/flows', '/api/kraken/listings', '/api/history', '/api/pass/day', '/api/brief/weekly/subscribe', '/api/alerts/subscribe',
+    '/api/value', '/api/growth'
+];
 export const isFeatured = path => !UNFEATURED.some(u => path === u || path.startsWith(u + '/'));

@@ -85,13 +85,9 @@ Data and rule scores only. Every response has `disclaimer` and `sources`. Missin
 | Call | Price | Use this when |
 | --- | --- | --- |
 | GET /api/value/status | free | you need coverage and source health before paying |
-| GET /api/value/{symbol} | $0.015 | you need one coin's value-capture score |
-| GET /api/value | $0.03 | you need a sortable screen (up to 25 symbols, or the covered set) |
-| GET /api/value/{symbol}/history | $0.07 | you need weekly snapshots (1-52, default 12) |
 | GET /api/growth/status | free | you need covered chains, thresholds and source health |
-| GET /api/growth/{chain} | $0.015 | you need one chain or app (slug or ticker) |
-| GET /api/growth | $0.03 | you need the filterable 90-day screen |
-| GET /api/growth/history | $0.07 | you need weekly snapshots and the week each rule first passed |
+
+The paid value and growth routes are not featured here. They stay live at their own prices; see the paid table above or `/openapi.json`.
 
 Repeated calls: day pass first. POST /api/pass/day ($1.00) is cheaper after more than N per-call payments (N = floor($1.00 / price): 66 for $0.015, 33 for $0.03, 14 for $0.07).
 
@@ -104,21 +100,15 @@ Repeated calls: day pass first. POST /api/pass/day ($1.00) is cheaper after more
 | POST /api/agent | $0.02 | you want regime + all dots in one shot |
 | GET /api/brief | $0.02 | you want the brief (free teaser is today's regime only: /api/brief/teaser) |
 | GET /api/rs | $0.02 | you want relative strength and sector scores |
-| GET /api/flows/{symbol} | $0.02 | you want Kraken large-print buy/sell flow with WaveTrend state |
-| GET /api/kraken/listings | $0.02 | you want new Kraken USD listings from the last 30 days |
-| GET /api/history | $0.05 | you want a **simulated** 90-day hit-rate backtest |
 
 Example output (`/api/coin/BTC`, inside `signal`): `{"asOf":"…","name":"BTC","wt1":-12.4,"wt2":-10.1,…,"disclaimer":"signal only, not financial advice"}`. Free delayed BTC-only sample: `GET /api/sample` (the closed 4h bar before the latest, not this paid coin call).
 
 ## Also paid (not on the homepage featured tiers)
-- GET /api/rwa ($0.02). Example: `GET /api/rwa`. Tokenized RWA flows: protocol TVL, 7d change, movers, yields, top tokens.
 - GET /api/govcontracts ($0.01). Example: `GET /api/govcontracts?ticker=PLTR&sector=ai`. Federal awards. DoD rows lag about 90 days. Free health: `/api/govcontracts/status`.
 - GET /api/rules ($0.02). Example: `GET /api/rules`. CFTC and SEC crypto rule changes for 90 days. Free health: `/api/rules/status`.
 
 ## Access
-- POST /api/pass/day ($1.00): 24h pass (`X-GW8-Pass`).
-- POST /api/alerts/subscribe ($0.50): green-dot webhooks (HMAC). Body `{"webhookUrl":"https://…"}`.
-- POST /api/brief/weekly/subscribe ($0.25): 4 Monday briefs by webhook.
+Pass, weekly and alerts routes are not featured here. They stay live at their own prices; see the paid table above or `/openapi.json`.
 
 ## Free
 `/api/brief/teaser` is today's regime only. `/api/sample` is a delayed BTC-only sample. Also free: `/api/seller/reputation/status`, `/track`, `/api/stats`, `/api/traffic`, `/api/sales`, `/api/proof/pubkey`, `/api/receipt/verify`, `/llms.txt`, `/openapi.json`, `/.well-known/x402`, `/.well-known/agent.json`, `/.well-known/agent-card.json`.

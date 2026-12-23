@@ -40,6 +40,7 @@ import { checkSellerReputation, validateReputation, REPUTATION_PLAN, getSourceSt
 import { checkShouldIPay, validatePayDecision, PAYDECISION_PLAN } from './paydecision.js';
 import { withCategory, capDescription, categoryOf, isFeatured } from './catalog.js';
 import { schemaFromExample, cloneSchema, ensureDescribed, applyFieldDocs, outputDocsFor } from './bazaar.js';
+import { trimBazaarP10 } from './bazaar_trim_p10.js'; // P10 offline trim
 import { mountMarketplace } from './marketplace.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -255,8 +256,7 @@ function getX402ChallengeV2(o = {}) {
         }
     };
     if (o.routeTemplate) bazaar.routeTemplate = o.routeTemplate;
-
-    return {
+    const challenge = {
         x402Version: 2,
         error: 'PAYMENT_REQUIRED',
         resource: {
@@ -269,6 +269,7 @@ function getX402ChallengeV2(o = {}) {
         accepts: x402Accepts(url, amount),
         extensions: { bazaar }
     };
+    return trimBazaarP10(challenge); // P10 offline trim: payment header + 402 body share this object
 }
 
 // Base accept is always first and is the same object as before. Polygon is a second entry

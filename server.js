@@ -16,6 +16,18 @@ import {
     LANDMINE_PATH_SCHEMA, LANDMINE_OUTPUT_SCHEMA, LANDMINE_CALENDAR_OUTPUT_SCHEMA,
     LANDMINE_EXAMPLE_SIGNAL, LANDMINE_CALENDAR_EXAMPLE_SIGNAL, LANDMINE_VERDICTS
 } from './lib/landmine.js';
+import {
+    getGatekeeper, validGatekeeperInput, gatekeeperExampleBody,
+    GATEKEEPER_PRICE_USD, GATEKEEPER_SERVICE_NAME, GATEKEEPER_TAGS, GATEKEEPER_BLURB,
+    GATEKEEPER_PATH_SCHEMA, GATEKEEPER_QUERY_SCHEMA, GATEKEEPER_OUTPUT_SCHEMA, GATEKEEPER_HEADER_EXAMPLE, GATEKEEPER_VERDICTS
+} from './lib/gatekeeper.js'; // OFFLINE gatekeeper bundle
+import { mountLandmineWeb } from './lib/landmine_web.js';
+import {
+    evaluateGenius, getGeniusList, validGeniusSymbol, geniusExampleBody, geniusCheckerPayload,
+    GENIUS_PRICE_USD, GENIUS_LIST_PRICE_USD, GENIUS_SERVICE_NAME, GENIUS_LIST_SERVICE_NAME,
+    GENIUS_TAGS, GENIUS_LIST_TAGS, GENIUS_BLURB, GENIUS_LIST_BLURB,
+    GENIUS_PATH_SCHEMA, GENIUS_OUTPUT_SCHEMA, GENIUS_LIST_OUTPUT_SCHEMA, GENIUS_STATUSES
+} from './lib/genius_act.js';
 import { onWaveTrendRefresh, getWaveTrend } from './Signal.js';
 import { safeSignal, buildSample, getCoin, getDots, getHistory, getRegime, COINS } from './Signal.js';
 import { initMcpPayments, paidWrapper, mcpPayMode } from './mcp_pay.js';
@@ -123,7 +135,7 @@ const MULTI_RAIL_HTTP_ROUTES = ['GET /api/rails', 'GET /api/rails/route', 'GET /
 const MULTI_RAIL_HTTP_PATHS = new Set(MULTI_RAIL_HTTP_ROUTES.map(r => r.slice(r.indexOf(' ') + 1)));
 const MULTI_RAIL_HTTP = MULTI_RAIL_HTTP_ROUTES.slice(0, -1).join(', ') + ', and ' + MULTI_RAIL_HTTP_ROUTES[MULTI_RAIL_HTTP_ROUTES.length - 1];
 const MULTI_RAIL_COPY = `Multi-rail on HTTP only: ${MULTI_RAIL_HTTP} accept Base USDC (eip155:8453, payTo ${VAULT_ADDRESS}), Polygon USDC (eip155:137, asset ${USDC_POLYGON}, same payTo), and Solana USDC (${SOLANA_NETWORK}, mint ${USDC_SOLANA}, payTo ${SOLANA_VAULT_ADDRESS}) at that route's existing price. POLYGON_PAYMENTS=off or SOLANA_PAYMENTS=off removes that network. Every other paid HTTP route stays Base USDC only. MCP tools stay USDC on Base and do not accept Polygon or Solana.`;
-const SITEMAP_PATHS = ['/', '/llms.txt', '/agents.md', '/openapi.json', '/.well-known/x402', '/.well-known/agent.json', '/pay', '/pay.html', '/track', '/health'];
+const SITEMAP_PATHS = ['/', '/llms.txt', '/agents.md', '/openapi.json', '/.well-known/x402', '/.well-known/agent.json', '/pay', '/pay.html', '/track', '/health', '/landmine'];
 const RESOURCE_URL = 'https://micro-saas-agent.onrender.com/api/agent';
 const CDP_FACILITATOR_URL = process.env.CDP_FACILITATOR_URL || 'https://api.cdp.coinbase.com/platform/v2/x402';
 // Generate CDP Facilitator JWT Token
@@ -340,7 +352,7 @@ app.get('/', (req, res) => {
         about: "Pay-per-call tools for AI agents. Lead product: the daily crypto brief (GET /api/brief, $0.02, refreshed on each closed 4h bar) — regime, top coins, and BTC/ETH/SOL flows. Free teaser is today's regime only. Free sample is a delayed BTC-only sample. Daily bundle GET /api/daily ($0.025) is that brief plus the full regime. Also should-I-pay decisions, token safety verdicts (rug check, honeypot, contract risk), payment-rail costs, and other crypto market data. Receipt (Ed25519-signed when signing is enabled; see /.well-known/gw8-receipt-key `enabled`). Signal only, not financial advice. " + MULTI_RAIL_COPY,
         version: API_VERSION,
         multiRail: { httpOnly: true, routes: MULTI_RAIL_HTTP_ROUTES, note: MULTI_RAIL_COPY },
-        humans: { pay: "/pay.html", payAlias: "/pay", track: "/track" },
+        humans: { pay: "/pay.html", payAlias: "/pay", track: "/track", landmineAlerts: "/landmine" },
         convenience: { health: "/health", pay: "/pay", robots: "/robots.txt", sitemap: "/sitemap.xml" },
         lead: { method: "GET", path: "/api/brief", priceUsd: "0.02", example: "GET /api/brief", freeTeaser: "/api/brief/teaser", note: "Daily crypto brief, refreshed on each closed 4h bar: regime, WaveTrend dot counts, top coins, BTC/ETH/SOL flows." },
         bundle: { method: "GET", path: "/api/daily", priceUsd: DAILY_BUNDLE_PRICE_USD, example: "GET /api/daily", note: "The brief plus the full regime in one call. Buying them separately is $0.03." },
@@ -368,7 +380,10 @@ app.get('/', (req, res) => {
                     { path: "/api/rails/route", priceUsd: RAILS_ROUTE_PRICE_USD, note: "which x402 facilitator and which rail for a payment of this size" },
                     { path: "/api/truck/fuel-surcharge", priceUsd: FUEL_SURCHARGE_PRICE_USD, note: "EIA weekly diesel per-mile surcharge. Source: U.S. EIA" },
                     { path: "/api/landmine/{symbol}", priceUsd: LANDMINE_PRICE_USD, note: "crypto landmine verdict (LANDMINE/WATCH/CLEAR/UNKNOWN): unlock cliffs, float, delistings, 180d hacks, dilution votes. Free example: /api/landmine/example" },
-                    { path: "/api/landmine/calendar", priceUsd: LANDMINE_CALENDAR_PRICE_USD, note: "upcoming >=3% primary-source unlock cliffs (?days=45). Free example: /api/landmine/example" }
+                    { path: "/api/landmine/calendar", priceUsd: LANDMINE_CALENDAR_PRICE_USD, note: "upcoming >=3% primary-source unlock cliffs (?days=45). Free example: /api/landmine/example" },
+                    { path: "/api/gatekeeper/{symbol}", priceUsd: GATEKEEPER_PRICE_USD, note: "pre-trade gatekeeper: safe to trade? PASS, WARN, or BLOCK from contract risk, liquidity, payment rails, and Crypto Landmine. Free example: /api/gatekeeper/example" },
+                    { path: "/api/genius-act/stablecoin/{symbol}", priceUsd: GENIUS_PRICE_USD, note: "GENIUS Act stablecoin readiness check: issuer path, reserves vs permitted list, reporting, watchouts, days to Jan 18, 2027. Informational, not legal advice. Free example: /api/genius-act/example. Free web checker: /genius-act" },
+                    { path: "/api/genius-act/stablecoins", priceUsd: GENIUS_LIST_PRICE_USD, note: "GENIUS Act readiness table of covered USD stablecoins. Free web checker: /genius-act" }
                 ]
             },
             agentPayments: {
@@ -425,6 +440,9 @@ function discoveryFanout() {
         tokenBrief: { method: 'GET', path: '/api/token-brief/{chain}/{address}', priceUsd: '0.02', searches: ['token safety plus price', 'token brief', 'trade check'], example: 'GET /api/token-brief/base/0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913?fresh=0' },
         landmine: { method: 'GET', path: '/api/landmine/{symbol}', priceUsd: LANDMINE_PRICE_USD, verdicts: LANDMINE_VERDICTS, freeExample: '/api/landmine/example', searches: ['token unlocks', 'crypto landmine', 'delisting check', 'unlock cliff', 'token risk'], example: 'GET /api/landmine/ONDO' },
         landmineCalendar: { method: 'GET', path: '/api/landmine/calendar', priceUsd: LANDMINE_CALENDAR_PRICE_USD, freeExample: '/api/landmine/example', searches: ['unlock calendar', 'token unlocks', 'cliff schedule', 'supply overhang'], example: 'GET /api/landmine/calendar?days=45' },
+        gatekeeper: { method: 'GET', path: '/api/gatekeeper/{symbol}', priceUsd: GATEKEEPER_PRICE_USD, verdicts: GATEKEEPER_VERDICTS, freeExample: '/api/gatekeeper/example', searches: ['safe to trade', 'pre-trade check', 'pre-trade gatekeeper', 'honeypot check', 'token unlocks', 'delisting check'], example: 'GET /api/gatekeeper/ONDO?chain=ethereum&address=0xfAbA6f8e4a5E8Ab82F62fe7C39859FA577269BE3' },
+        geniusAct: { method: 'GET', path: '/api/genius-act/stablecoin/{symbol}', priceUsd: GENIUS_PRICE_USD, statuses: GENIUS_STATUSES, freeExample: '/api/genius-act/example', freeWebChecker: '/genius-act', searches: ['GENIUS Act', 'stablecoin compliance', 'stablecoin reserves', 'permitted issuer'], example: 'GET /api/genius-act/stablecoin/USDC' },
+        geniusActTable: { method: 'GET', path: '/api/genius-act/stablecoins', priceUsd: GENIUS_LIST_PRICE_USD, freeExample: '/api/genius-act/example', freeWebChecker: '/genius-act', searches: ['GENIUS Act', 'stablecoin list', 'stablecoin reserves'], example: 'GET /api/genius-act/stablecoins' },
         cryptoBottom: { method: 'GET', path: '/api/signals/crypto-bottom', priceUsd: '0.01', tiers: ['NONE', 'EARLY_TELL', 'CONFIRMED'], disclaimer: BOTTOM_DISCLAIMER, example: 'GET /api/signals/crypto-bottom?fresh=0' },
         endpoints: PAID.map(p => ({
             method: p.method.toUpperCase(),
@@ -531,7 +549,27 @@ const FRESH_QUERY = { fresh: { type: 'string', enum: ['0', '1'], description: '1
         responseSchema: { type: 'object', properties: { status: { type: 'string' }, signal: LANDMINE_CALENDAR_OUTPUT_SCHEMA }, required: ['signal'] }
     };
     RAW_PAID.splice(at, 0, deepSpec, { ...deepSpec, path: '/api/honeypot-deep/{chain}/{address}', ex: '/api/honeypot-deep/base/' + EX_TOKEN }, briefSpec, bottomSpec);
-    RAW_PAID.push(landmineSpec, landmineCalSpec);
+    const gatekeeperSpec = {
+        path: '/api/gatekeeper/{symbol}', method: 'get', price: GATEKEEPER_PRICE_USD, summary: GATEKEEPER_BLURB,
+        params: GATEKEEPER_PATH_SCHEMA,
+        ex: '/api/gatekeeper/ONDO', pathEx: { symbol: 'ONDO' },
+        query: GATEKEEPER_QUERY_SCHEMA,
+        responseDescription: 'Paid JSON. signal has verdict (PASS, WARN, BLOCK), safe_to_trade, risk_score (0-100), blocking_reasons, warnings, data_gaps, and checks (contract_risk, liquidity, rails, landmine). A missing critical check never yields PASS. Free example: GET /api/gatekeeper/example.',
+        responseSchema: { type: 'object', properties: { status: { type: 'string' }, signal: GATEKEEPER_OUTPUT_SCHEMA }, required: ['signal'] }
+    };
+    RAW_PAID.push(landmineSpec, landmineCalSpec, gatekeeperSpec);
+    RAW_PAID.push({
+        path: '/api/genius-act/stablecoin/{symbol}', method: 'get', price: GENIUS_PRICE_USD, summary: GENIUS_BLURB,
+        params: GENIUS_PATH_SCHEMA,
+        ex: '/api/genius-act/stablecoin/USDC', pathEx: { symbol: 'USDC' },
+        responseDescription: 'Paid JSON. signal has status, issuer, reserves, criteria (each with statute cite and source URL), watchouts, countdown to Jan 18, 2027, and sources. Informational readiness check, not legal advice or official attestation. Free example: GET /api/genius-act/example.',
+        responseSchema: { type: 'object', properties: { status: { type: 'string' }, signal: GENIUS_OUTPUT_SCHEMA }, required: ['signal'] }
+    }, {
+        path: '/api/genius-act/stablecoins', method: 'get', price: GENIUS_LIST_PRICE_USD, summary: GENIUS_LIST_BLURB,
+        ex: '/api/genius-act/stablecoins',
+        responseDescription: 'Paid JSON. signal has one row per covered stablecoin (status, issuer path, reserve screen), countdown, key dates, and implementation status. Free example: GET /api/genius-act/example.',
+        responseSchema: { type: 'object', properties: { status: { type: 'string' }, signal: GENIUS_LIST_OUTPUT_SCHEMA }, required: ['signal'] }
+    });
 }
 // Lead product first: daily brief, then the cheaper brief+regime bundle, then the token-safety cluster.
 {
@@ -690,7 +728,10 @@ function agentCard() {
         const honeypot = p.path.startsWith('/api/honeypot/');
         const landmineCal = p.path === '/api/landmine/calendar';
         const landmine = p.path === '/api/landmine/{symbol}';
-        const name = dailyBrief ? 'Daily crypto brief' : dailyBundle ? 'Daily bundle' : deep ? 'Deep honeypot check' : tokenBrief ? 'Token brief' : bottoms ? 'Crypto bottom watch' : landmine ? 'Crypto landmine check' : landmineCal ? 'Unlock cliff calendar' : whichRail ? 'Which rail' : fuel ? 'Fuel surcharge' : verdict ? 'Token safety screen' : honeypot ? 'Honeypot check' : `${p.method.toUpperCase()} ${p.path}`;
+        const genius = p.path === '/api/genius-act/stablecoin/{symbol}';
+        const geniusList = p.path === '/api/genius-act/stablecoins';
+        const gatekeeper = p.path === '/api/gatekeeper/{symbol}';
+        const name = dailyBrief ? 'Daily crypto brief' : dailyBundle ? 'Daily bundle' : deep ? 'Deep honeypot check' : tokenBrief ? 'Token brief' : bottoms ? 'Crypto bottom watch' : landmine ? 'Crypto landmine check' : landmineCal ? 'Unlock cliff calendar' : gatekeeper ? 'Pre-trade gatekeeper' : genius ? 'GENIUS Act stablecoin check' : geniusList ? 'GENIUS Act stablecoin table' : whichRail ? 'Which rail' : fuel ? 'Fuel surcharge' : verdict ? 'Token safety screen' : honeypot ? 'Honeypot check' : `${p.method.toUpperCase()} ${p.path}`;
         const tags = dailyBrief ? ['daily brief', 'market regime', 'wavetrend', 'crypto', 'x402']
             : dailyBundle ? ['daily bundle', 'daily brief', 'market regime', 'crypto', 'x402']
             : deep ? ['deep honeypot check', 'rug pull', 'token safety', 'holder concentration', 'liquidity lock', 'scam token', 'x402']
@@ -700,6 +741,9 @@ function agentCard() {
             : fuel ? ['eia', 'diesel', 'fuel surcharge', 'truck', 'x402']
             : landmine ? ['token unlocks', 'crypto landmine', 'delisting check', 'unlock cliff', 'x402']
             : landmineCal ? ['unlock calendar', 'token unlocks', 'cliff schedule', 'supply overhang', 'x402']
+            : gatekeeper ? ['safe to trade', 'pre-trade check', 'token unlocks', 'honeypot check', 'x402']
+            : genius ? ['GENIUS Act', 'stablecoin compliance', 'stablecoin reserves', 'permitted issuer', 'x402']
+            : geniusList ? ['GENIUS Act', 'stablecoin list', 'stablecoin reserves', 'stablecoin compliance', 'x402']
             : (verdict || honeypot) ? ['honeypot', 'honeypot check', 'token safety', 'token security', 'rug pull', 'scam token', 'contract risk', 'x402']
             : ['x402', 'usdc', 'base', p.featured ? 'paid' : 'unfeatured'];
         const examples = dailyBrief ? [p.exampleRequest, 'Daily crypto brief, refreshed on each closed 4h bar: regime, top coins, and BTC/ETH/SOL flows. Free teaser GET /api/brief/teaser is today\'s regime only.']
@@ -711,6 +755,9 @@ function agentCard() {
             : fuel ? [p.exampleRequest, 'EIA weekly diesel per-mile fuel surcharge. Source: U.S. EIA.']
             : landmine ? [p.exampleRequest, 'Crypto landmine verdict: unlock cliffs (>=3% in 45d), float overhang, exchange delistings, 180d hacks, and active Snapshot dilution votes. Free example GET /api/landmine/example.']
             : landmineCal ? [p.exampleRequest, 'Upcoming primary-source token unlock cliffs (>=3% of circulating supply) within ?days=45. Free example GET /api/landmine/example.']
+            : gatekeeper ? [p.exampleRequest, 'Safe to trade? PASS, WARN, or BLOCK from contract risk, liquidity, payment rails, and Crypto Landmine. Free example GET /api/gatekeeper/example.']
+            : genius ? [p.exampleRequest, 'GENIUS Act stablecoin readiness check: issuer path, reserves vs permitted list, reporting, watchouts, cited sources. Informational, not legal advice.']
+            : geniusList ? [p.exampleRequest, 'GENIUS Act readiness table of covered USD stablecoins. Free web checker /genius-act.']
             : (verdict || honeypot) ? [p.exampleRequest, 'Run a honeypot check for token safety, token security, rug pull, scam token, and contract risk before a swap, transfer, or approval.']
             : [p.exampleRequest];
         return {
@@ -857,11 +904,26 @@ async function buildMcp() {
         a => `/api/landmine/${encodeURIComponent(String(a.symbol || 'ONDO').toUpperCase())}`,
         a => evaluateLandmine(a.symbol, { chain: a.chain, address: a.address, fresh: !!a.fresh }),
         a => validLandmineSymbol(a.symbol).error || null);
+    await paidTool('get_genius_act_stablecoin', 'GENIUS Act stablecoin readiness check: issuer path, reserves, reporting, watchouts', '/api/genius-act/stablecoin/{symbol}', 'GET', GENIUS_PRICE_USD, GENIUS_BLURB,
+        { symbol: z.string().describe('Stablecoin ticker, e.g. USDC, USDT, PYUSD, RLUSD') },
+        a => `/api/genius-act/stablecoin/${encodeURIComponent(String(a.symbol || 'USDC').toUpperCase())}`,
+        a => Promise.resolve(evaluateGenius(a.symbol)),
+        a => validGeniusSymbol(a.symbol).error || null);
+    await paidTool('get_genius_act_table', 'GENIUS Act readiness table of covered USD stablecoins', '/api/genius-act/stablecoins', 'GET', GENIUS_LIST_PRICE_USD, GENIUS_LIST_BLURB,
+        {},
+        () => '/api/genius-act/stablecoins',
+        () => Promise.resolve(getGeniusList()),
+        () => null);
     await paidTool('get_landmine_calendar', 'Upcoming >=3% primary-source token unlock cliffs', '/api/landmine/calendar', 'GET', LANDMINE_CALENDAR_PRICE_USD, LANDMINE_CALENDAR_BLURB,
         { days: z.number().int().min(1).max(365).optional().describe('Lookahead window in days (1-365, default 45)') },
         a => `/api/landmine/calendar?days=${a.days ?? 45}`,
         a => Promise.resolve(getLandmineCalendar({ days: a.days })),
         a => validCalendarDays(a.days).error || null);
+    await paidTool('get_pretrade_gatekeeper', 'Pre-trade gatekeeper: safe to trade? PASS, WARN, or BLOCK', '/api/gatekeeper/{symbol}', 'GET', GATEKEEPER_PRICE_USD, GATEKEEPER_BLURB,
+        { symbol: z.string().describe('Token ticker symbol, e.g. ONDO, HBAR, UNI'), chain: z.string().optional(), address: z.string().optional(), amount: z.number().positive().max(1e7).optional(), fresh: z.boolean().optional() },
+        a => '/api/gatekeeper/' + encodeURIComponent(String(a.symbol || 'ONDO').toUpperCase()),
+        a => getGatekeeper({ symbol: a.symbol, chain: a.chain, address: a.address, amount: a.amount, fresh: !!a.fresh }),
+        a => validGatekeeperInput({ symbol: a.symbol, chain: a.chain, address: a.address, amount: a.amount }).error || null);
     await paidTool('should_i_pay', 'Payment decision: may this agent pay, plus a signed audit record', '/api/pay/should-i-pay', 'POST', PAYDECISION_PLAN.priceUsd, SHOULD_I_PAY_COPY,
         { ...spendSchema, seller: z.object({ address: z.string().optional(), endpoint: z.string().optional(), lookbackDays: z.number().int().min(1).max(90).optional() }), sellerRules: z.object({ onCaution: z.enum(['pay', 'ask_human', 'dont_pay']).optional(), onUnknown: z.enum(['pay', 'ask_human', 'dont_pay']).optional(), minScore: z.number().int().min(0).max(100).optional() }).optional() },
         undefined, a => checkShouldIPay(payBody(a)), a => validatePayDecision(payBody(a)).error || null);
@@ -1123,7 +1185,7 @@ mountSalesReport(app);
 
 // Card-paid marketplace channels (RapidAPI / Apify). Off unless GW8 sets the channel env var on Render.
 mountMarketplace(app, signResponses);
-app.use(['/api/agent', '/api/dots', '/api/history', '/api/regime', '/api/coin', '/api/verdict', '/api/honeypot', '/api/landmine', '/api/verdict-deep', '/api/honeypot-deep', '/api/token-brief', '/api/signals', '/api/flows', '/api/brief', '/api/daily', '/api/rwa', '/api/govcontracts', '/api/kraken/listings', '/api/rules', '/api/rs', '/api/rails', '/api/truck', '/api/value', '/api/growth', '/api/spend/check', '/api/seller/reputation', '/api/pay/should-i-pay'], signResponses);
+app.use(['/api/agent', '/api/dots', '/api/history', '/api/regime', '/api/coin', '/api/verdict', '/api/honeypot', '/api/landmine', '/api/gatekeeper', '/api/genius-act', '/api/verdict-deep', '/api/honeypot-deep', '/api/token-brief', '/api/signals', '/api/flows', '/api/brief', '/api/daily', '/api/rwa', '/api/govcontracts', '/api/kraken/listings', '/api/rules', '/api/rs', '/api/rails', '/api/truck', '/api/value', '/api/growth', '/api/spend/check', '/api/seller/reputation', '/api/pay/should-i-pay'], signResponses);
 app.all('/api/agent', handleX402Agent);
 
 // Cheaper single-purpose products (signal only)
@@ -1265,9 +1327,79 @@ app.get('/api/coin/:symbol', (req, res) => {
     });
 });
 
+// GENIUS Act Stablecoin Readiness Check v1 (informational, not legal advice or official attestation).
+// Free routes are registered before the paid :symbol route so "example" and "stablecoins" are not read as a symbol.
+app.get('/genius-act', (req, res) => res.sendFile(path.join(__dirname, 'public', 'genius-act.html')));
+app.get('/api/genius-act/example', (req, res) => res.json({ ...geniusExampleBody(), url: `${BASE_URL}/api/genius-act/example` }));
+app.get('/api/genius-act/check', (req, res) => {
+    const q = req.query.symbol;
+    if (q != null && q !== '') {
+        const sc = validGeniusSymbol(q);
+        if (sc.error) return res.status(400).json({ error: sc.error });
+    }
+    res.set('Cache-Control', 'no-store');
+    res.json(geniusCheckerPayload(q));
+});
+app.get('/api/genius-act/stablecoins', (req, res) => handleX402Agent(req, res, {
+    url: `${BASE_URL}/api/genius-act/stablecoins`,
+    amount: usdAtomic(GENIUS_LIST_PRICE_USD),
+    name: GENIUS_LIST_SERVICE_NAME,
+    description: GENIUS_LIST_BLURB,
+    tags: GENIUS_LIST_TAGS,
+    serviceName: GENIUS_LIST_SERVICE_NAME,
+    routeTemplate: '/api/genius-act/stablecoins',
+    outputSchema: GENIUS_LIST_OUTPUT_SCHEMA,
+    freeExample: { ...geniusExampleBody(), url: `${BASE_URL}/api/genius-act/example` },
+    deliver: async () => getGeniusList(),
+}));
+app.get('/api/genius-act/stablecoin/:symbol', (req, res) => {
+    const sc = validGeniusSymbol(req.params.symbol);
+    return handleX402Agent(req, res, {
+        url: sc.error ? `${BASE_URL}/api/genius-act/stablecoin/{symbol}` : `${BASE_URL}/api/genius-act/stablecoin/${sc.symbol}`,
+        amount: usdAtomic(GENIUS_PRICE_USD),
+        name: GENIUS_SERVICE_NAME,
+        description: GENIUS_BLURB,
+        tags: GENIUS_TAGS,
+        serviceName: GENIUS_SERVICE_NAME,
+        routeTemplate: '/api/genius-act/stablecoin/:symbol',
+        pathSchema: GENIUS_PATH_SCHEMA,
+        outputSchema: GENIUS_OUTPUT_SCHEMA,
+        freeExample: { ...geniusExampleBody(), url: `${BASE_URL}/api/genius-act/example` },
+        precheck: async () => (sc.error ? { error: sc.error } : null),
+        deliver: async () => evaluateGenius(sc.symbol),
+    });
+});
+
 // Upgrades-4: token verdict, flows, daily brief (signal only, public data)
 app.get('/api/proof/pubkey', (req, res) => res.json(publicKeyInfo()));
+// OFFLINE gatekeeper bundle: free static example, registered before /:symbol so "example" is not a symbol.
+app.get('/api/gatekeeper/example', (req, res) => res.json({ ...gatekeeperExampleBody(), url: BASE_URL + '/api/gatekeeper/example' }));
+app.get('/api/gatekeeper/:symbol', (req, res) => {
+    const input = { symbol: req.params.symbol, chain: req.query.chain, address: req.query.address, amount: req.query.amount, fresh: req.query.fresh };
+    const vi = validGatekeeperInput(input);
+    const bad = vi.error || null;
+    if (bad && hasPaymentOrPass(req)) return res.status(400).json({ error: bad, note: 'no payment was taken' });
+    const sym = bad ? 'ONDO' : vi.symbol;
+    return handleX402Agent(req, res, {
+        url: bad ? BASE_URL + '/api/gatekeeper/{symbol}' : BASE_URL + '/api/gatekeeper/' + sym,
+        amount: usdAtomic(GATEKEEPER_PRICE_USD),
+        name: GATEKEEPER_SERVICE_NAME,
+        description: GATEKEEPER_BLURB,
+        tags: GATEKEEPER_TAGS,
+        serviceName: GATEKEEPER_SERVICE_NAME,
+        routeTemplate: '/api/gatekeeper/:symbol',
+        pathSchema: GATEKEEPER_PATH_SCHEMA,
+        inputProps: GATEKEEPER_QUERY_SCHEMA,
+        outputSchema: GATEKEEPER_OUTPUT_SCHEMA,
+        example: structuredClone(GATEKEEPER_HEADER_EXAMPLE),
+        freeExample: { ...gatekeeperExampleBody(), url: BASE_URL + '/api/gatekeeper/example' },
+        precheck: async (r) => { const b = validGatekeeperInput({ symbol: req.params.symbol, chain: r.query.chain, address: r.query.address, amount: r.query.amount }).error; return b ? { error: b } : null; },
+        deliver: () => getGatekeeper(input).catch(() => ({ error: 'upstream data unavailable, retry shortly', http: 503 })),
+    });
+});
 // Free static example of the paid screen. Registered before /:chain/:address so "example" is not a chain.
+// Human-facing Crypto Landmine Alerts page + free preview + watchlist signup (free, not x402). Before /:symbol.
+mountLandmineWeb(app);
 app.get('/api/landmine/example', (req, res) => res.json({ ...landmineExampleBody(), url: `${BASE_URL}/api/landmine/example` }));
 app.get('/api/landmine/calendar', (req, res) => {
     const dc = validCalendarDays(req.query.days);

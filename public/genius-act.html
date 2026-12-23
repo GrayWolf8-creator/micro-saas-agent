@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GENIUS Act Stablecoin Readiness Check (free)</title>
+<meta name="description" content="Free GENIUS Act readiness preview for major USD stablecoins: status, issuer path, reserve summary, top watchouts, and countdown to January 18, 2027. Informational, not legal advice.">
+<style>
+:root{--bg:#0b1220;--card:#111a2e;--line:#22304d;--text:#e5e7eb;--muted:#94a3b8;--accent:#38bdf8;--warn:#fbbf24;--ok:#34d399}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--text);line-height:1.5}
+main{max-width:920px;margin:0 auto;padding:20px 16px 48px}
+h1{font-size:1.6rem;margin:.2em 0}
+h2{font-size:1.15rem;margin:1.2em 0 .4em}
+.muted{color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin:12px 0}
+.countdown{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.days{font-size:2.2rem;font-weight:700;color:var(--accent)}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input,select,button{font:inherit;padding:9px 10px;border-radius:8px;border:1px solid var(--line);background:#0f172a;color:var(--text)}
+button{background:var(--accent);color:#062033;font-weight:600;cursor:pointer;border:none}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.chip{border:1px solid var(--line);border-radius:999px;padding:4px 10px;cursor:pointer;background:#0f172a;font-size:.9rem}
+.chip:hover{border-color:var(--accent)}
+.badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:.82rem;font-weight:600;border:1px solid var(--line)}
+.s-US_ISSUER_APPROVAL_NOT_LISTED{color:var(--warn)}
+.s-FOREIGN_ISSUER_PATH{color:#c4b5fd}
+.s-OUTSIDE_PAYMENT_STABLECOIN_MODEL{color:#f9a8d4}
+.s-UNKNOWN{color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600}
+a{color:var(--accent)}
+ul{padding-left:1.2em}
+code{background:#0f172a;padding:1px 5px;border-radius:5px}
+.disclaimer{font-size:.88rem;color:var(--muted);border-left:3px solid var(--warn);padding-left:10px}
+.scroll{overflow-x:auto}
+</style>
+</head>
+<body>
+<main>
+<h1>GENIUS Act Stablecoin Readiness Check</h1>
+<p class="muted">Free public checker for major USD stablecoins. Pick a coin for a free preview: status badge, issuer path, reserve summary headline, and top watchouts. The full statute-by-statute breakdown and citations are on the paid $0.01 x402 API.</p>
+
+<section class="card countdown" id="countdown"><span class="days" id="days">--</span><span>days until the GENIUS Act effective date, <strong>January 18, 2027</strong><br><span class="muted" id="cdnote"></span></span></section>
+
+<section class="card">
+<label for="pick"><strong>Choose a stablecoin</strong></label>
+<div class="row" style="margin-top:8px">
+<select id="pick" aria-label="Stablecoin"><option value="">Select...</option></select>
+<input id="search" placeholder="or type a ticker, e.g. USDC" aria-label="Search ticker" autocomplete="off">
+<button id="go" type="button">Check</button>
+</div>
+<div class="chips" id="chips"></div>
+</section>
+
+<section id="result" aria-live="polite"></section>
+
+<section class="card">
+<h2 style="margin-top:0">All covered stablecoins</h2>
+<div class="scroll"><table id="table"><thead><tr><th>Symbol</th><th>Name</th><th>Free preview</th></tr></thead><tbody></tbody></table></div>
+</section>
+
+<section class="card">
+<h2 style="margin-top:0">For bots, wallets, and exchanges</h2>
+<p>The same data is available as paid JSON over x402 (USDC on Base):</p>
+<ul>
+<li><code>GET /api/genius-act/stablecoin/{symbol}</code>: $0.01 per call, full readiness breakdown for one stablecoin.</li>
+<li><code>GET /api/genius-act/stablecoins</code>: $0.005 per call, the full table.</li>
+<li>Free schema sample: <a href="/api/genius-act/example">/api/genius-act/example</a>. Wallet pay page: <a href="/pay.html">/pay.html</a>.</li>
+</ul>
+</section>
+
+<section class="card">
+<h2 style="margin-top:0">Key dates</h2>
+<ul><li><strong>July 18, 2025:</strong> GENIUS Act signed into law (Public Law 119-27).</li><li><strong>January 18, 2027:</strong> effective date (earlier if regulators finalize rules sooner, per the statute).</li></ul>
+<p class="muted">Full key-date timeline and regulator implementation status are in the paid table, <code>GET /api/genius-act/stablecoins</code> ($0.005).</p>
+</section>
+
+<p class="disclaimer" id="disclaimer">Informational readiness check, not legal advice or official attestation.</p>
+<p class="muted" id="checked"></p>
+</main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  function el(tag, text, cls) { var e = document.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; }
+  function link(url, text) { var a = el('a', text || url); if (/^https:\/\//.test(url)) { a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; } return a; }
+  function badge(s) { return el('span', s, 'badge s-' + s); }
+  function getJSON(u) { return fetch(u).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); }); }
+
+  function showCountdown(cd) {
+    if (!cd) return;
+    $('days').textContent = cd.effective ? '0' : String(cd.days_until_effective);
+    $('cdnote').textContent = cd.effective ? 'The effective date has arrived or passed.' : 'Section 3(a): only a permitted payment stablecoin issuer may issue a payment stablecoin in the United States from that date.';
+  }
+
+  function renderList(b) {
+    showCountdown(b.countdown);
+    var pick = $('pick'), chips = $('chips'), tb = $('table').querySelector('tbody');
+    (b.covered || []).forEach(function (c) {
+      var o = el('option', c.symbol + ' - ' + c.name); o.value = c.symbol; pick.appendChild(o);
+      var ch = el('span', c.symbol, 'chip'); ch.onclick = function () { load(c.symbol); }; chips.appendChild(ch);
+      var tr = el('tr');
+      var s1 = el('td'); var a = el('a', c.symbol); a.href = '#'; a.onclick = function (e) { e.preventDefault(); load(c.symbol); }; s1.appendChild(a); tr.appendChild(s1);
+      tr.appendChild(el('td', c.name));
+      var s3 = el('td'); var v = el('a', 'Preview'); v.href = '#'; v.onclick = function (e) { e.preventDefault(); load(c.symbol); }; s3.appendChild(v); tr.appendChild(s3);
+      tb.appendChild(tr);
+    });
+    if (b.disclaimer) $('disclaimer').textContent = b.disclaimer;
+    if (b.dataset_checked_at) $('checked').textContent = 'Dataset last checked: ' + b.dataset_checked_at + '. Facts can change; check primary sources for the latest.';
+  }
+
+  function kv(dl, k, v) { dl.appendChild(el('dt', k, 'muted')); var dd = el('dd', v == null ? 'Not verified' : String(v)); dd.style.margin = '0 0 6px 0'; dl.appendChild(dd); }
+
+  function ctaBox(up) {
+    up = up || {};
+    var box = el('div', null, 'card');
+    box.style.borderColor = '#38bdf8';
+    box.appendChild(el('h2', 'Want the full check?')).style.marginTop = '0';
+    box.appendChild(el('p', up.note || 'The full statute-by-statute criteria table, full citations, and machine-readable compliance flags are on the paid x402 API.'));
+    var ul = el('ul');
+    var li1 = el('li'); li1.appendChild(el('code', 'GET /api/genius-act/stablecoin/' + '{symbol}')); li1.appendChild(document.createTextNode(': $' + ((up.full_detail && up.full_detail.price_usd) || '0.01') + ' per call over x402 (USDC), full readiness detail for one stablecoin.')); ul.appendChild(li1);
+    var li2 = el('li'); li2.appendChild(el('code', 'GET /api/genius-act/stablecoins')); li2.appendChild(document.createTextNode(': $' + ((up.full_table && up.full_table.price_usd) || '0.005') + ' per call over x402 (USDC), full status table with issuer path and reserve screen for every covered coin.')); ul.appendChild(li2);
+    var li3 = el('li'); li3.appendChild(document.createTextNode('Pay with a wallet on the ')); var a = el('a', 'pay page'); a.href = '/pay.html'; li3.appendChild(a); li3.appendChild(document.createTextNode('. Free schema sample: ')); var a2 = el('a', '/api/genius-act/example'); a2.href = '/api/genius-act/example'; li3.appendChild(a2); li3.appendChild(document.createTextNode('.')); ul.appendChild(li3);
+    box.appendChild(ul);
+    return box;
+  }
+
+  function renderDetail(b) {
+    showCountdown(b.countdown);
+    var out = $('result'); out.textContent = '';
+    var c = el('div', null, 'card');
+    var h = el('h2', b.symbol + (b.name ? ' - ' + b.name : '')); h.style.marginTop = '0'; c.appendChild(h);
+    c.appendChild(badge(b.status));
+    c.appendChild(el('p', b.status_meaning));
+    c.appendChild(el('h2', 'Issuer path'));
+    var dl = el('dl');
+    kv(dl, 'Issuer', b.issuer && b.issuer.name);
+    kv(dl, 'Path', b.issuer && b.issuer.path);
+    c.appendChild(dl);
+    c.appendChild(el('h2', 'Reserve summary'));
+    c.appendChild(el('p', b.reserve_summary_headline || 'Reserve composition not verified.'));
+    if (b.countdown) c.appendChild(el('p', b.countdown.effective ? 'The GENIUS Act effective date (January 18, 2027) has arrived or passed.' : b.countdown.days_until_effective + ' days until the GENIUS Act effective date, January 18, 2027.', 'muted'));
+    c.appendChild(el('h2', 'Top watchouts'));
+    var w = el('ul'); (b.watchouts || []).forEach(function (x) { w.appendChild(el('li', x)); }); c.appendChild(w);
+    if (b.watchouts_total > (b.watchouts || []).length) c.appendChild(el('p', (b.watchouts_total - b.watchouts.length) + ' more watchout(s) in the full $0.01 check.', 'muted'));
+    c.appendChild(el('p', 'Free preview summary.', 'muted'));
+    c.appendChild(el('p', b.disclaimer, 'disclaimer'));
+    out.appendChild(c);
+    out.appendChild(ctaBox(b.upgrade));
+    history.replaceState(null, '', '?symbol=' + encodeURIComponent(b.symbol));
+  }
+
+  function load(sym) {
+    sym = String(sym || '').trim();
+    if (!sym) return;
+    getJSON('/api/genius-act/check?symbol=' + encodeURIComponent(sym)).then(function (r) {
+      if (!r.ok) { var o = $('result'); o.textContent = ''; var c = el('div', r.body.error || 'Could not check that symbol.', 'card'); o.appendChild(c); return; }
+      renderDetail(r.body);
+      $('result').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }).catch(function () { $('result').textContent = 'Lookup failed. Please retry.'; });
+  }
+
+  $('go').onclick = function () { load($('search').value || $('pick').value); };
+  $('search').onkeydown = function (e) { if (e.key === 'Enter') load($('search').value); };
+  $('pick').onchange = function () { if ($('pick').value) load($('pick').value); };
+
+  getJSON('/api/genius-act/check').then(function (r) {
+    renderList(r.body);
+    var q = new URLSearchParams(location.search).get('symbol');
+    if (q) load(q);
+  });
+})();
+</script>
+</body>
+</html>

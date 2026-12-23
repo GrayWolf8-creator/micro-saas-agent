@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Crypto Landmine Alerts — unlock cliffs, delistings, exploits</title>
+<meta name="description" content="Scan your crypto portfolio for upcoming token unlock cliffs (3% or more of circulating supply within 45 days), exchange delistings, recent exploits, and dilution votes. Watchlist alerts from $9/mo.">
+<style>
+*{box-sizing:border-box}
+body{font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;background:#0b0f17;color:#e5e7eb;margin:0;padding:16px;line-height:1.45}
+main{max-width:760px;margin:0 auto}
+h1{font-size:1.6rem;margin:8px 0 6px}
+h2{font-size:1.1rem;margin:28px 0 10px}
+p{margin:6px 0}
+.muted{color:#94a3b8;font-size:.92rem}
+.card{background:#111827;border:1px solid #1f2937;border-radius:14px;padding:14px;margin:10px 0}
+label{display:block;font-size:.9rem;color:#cbd5e1;margin:10px 0 4px}
+input,select,textarea{width:100%;font-size:16px;padding:12px;border-radius:10px;border:1px solid #334155;background:#0f172a;color:#e5e7eb}
+textarea{min-height:64px;resize:vertical}
+button{font-size:1rem;padding:13px 16px;border:0;border-radius:12px;background:#f59e0b;color:#1a1200;font-weight:700;cursor:pointer;width:100%;margin-top:10px}
+button.alt{background:#1f2937;color:#e5e7eb;border:1px solid #334155}
+button:disabled{opacity:.6;cursor:wait}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chip{background:#1f2937;border:1px solid #334155;color:#e5e7eb;border-radius:999px;padding:6px 10px;font-size:.85rem;cursor:pointer;width:auto;margin:0;font-weight:500}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.badge{font-weight:800;font-size:.78rem;padding:4px 9px;border-radius:999px;letter-spacing:.03em}
+.b-LANDMINE{background:#7f1d1d;color:#fecaca}.b-WATCH{background:#78350f;color:#fde68a}
+.b-CLEAR{background:#14532d;color:#bbf7d0}.b-UNKNOWN{background:#334155;color:#e2e8f0}
+.flags{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.flag{font-size:.78rem;padding:3px 8px;border-radius:8px;background:#0f172a;border:1px solid #334155;color:#cbd5e1}
+.flag.on{border-color:#ef4444;color:#fca5a5}
+ul{margin:6px 0 0 18px;padding:0}li{margin:3px 0}
+a{color:#60a5fa}
+.plans{display:grid;grid-template-columns:1fr;gap:10px}
+@media(min-width:640px){.plans{grid-template-columns:1fr 1fr}}
+.plan{border:1px solid #334155;border-radius:14px;padding:14px;background:#111827;cursor:pointer}
+.plan.sel{border-color:#f59e0b;box-shadow:0 0 0 2px rgba(245,158,11,.35)}
+.price{font-size:1.6rem;font-weight:800}
+.msg{padding:10px;border-radius:10px;margin-top:10px;font-size:.92rem}
+.msg.err{background:#450a0a;color:#fecaca}.msg.ok{background:#052e16;color:#bbf7d0}.msg.info{background:#0f172a;color:#cbd5e1;border:1px solid #334155}
+.hp{position:absolute;left:-9999px;width:1px;height:1px;overflow:hidden}
+.foot{margin:30px 0 10px;font-size:.82rem;color:#94a3b8}
+table{width:100%;border-collapse:collapse;font-size:.9rem}td,th{padding:6px 4px;border-bottom:1px solid #1f2937;text-align:left}
+</style></head><body><main>
+<p class="muted">GW8 Capital · for traders</p>
+<h1>Crypto Landmine Alerts</h1>
+<p>Check the coins you hold for scheduled supply shocks and exchange trouble: token unlock cliffs of 3% or more of circulating supply in the next 45 days, exchange delistings, recent exploits, and governance votes that add supply.</p>
+
+<section class="card" aria-labelledby="scanTitle">
+  <h2 id="scanTitle" style="margin-top:0">Free portfolio check</h2>
+  <label for="tickers">Your tickers (comma or space separated, up to 10)</label>
+  <textarea id="tickers" placeholder="ONDO, ARB, SUI, XRP, SKY, HBAR" autocomplete="off" spellcheck="false"></textarea>
+  <div class="chips" id="chips" aria-label="Quick picks"></div>
+  <button id="scanBtn" type="button">Scan My Portfolio</button>
+  <div id="scanMsg" role="status" aria-live="polite"></div>
+  <div id="results"></div>
+</section>
+
+<h2 id="plans">Get alerts before scheduled events</h2>
+<p class="muted">The free check is a snapshot. A watchlist keeps checking your tokens and tells you when something changes.</p>
+<div class="plans" id="planCards"></div>
+
+<section class="card" aria-labelledby="signupTitle">
+  <h2 id="signupTitle" style="margin-top:0">Join the watchlist</h2>
+  <p class="muted" id="modeNote">Loading plan status…</p>
+  <form id="signupForm" novalidate>
+    <label for="plan">Plan</label>
+    <select id="plan"><option value="personal">Personal Watchlist — $9/mo (up to 10 tokens)</option><option value="pro">Pro Watchlist — $19/mo (up to 50 tokens)</option></select>
+    <label for="email">Email</label>
+    <input id="email" type="email" autocomplete="email" placeholder="you@example.com" required>
+    <label for="wlTickers">Watchlist tickers</label>
+    <textarea id="wlTickers" placeholder="ONDO, HBAR" spellcheck="false"></textarea>
+    <label for="channel">Alert channel</label>
+    <select id="channel"><option value="email">Email</option><option value="webhook">Webhook (Pro)</option><option value="telegram">Telegram (Pro)</option><option value="discord">Discord webhook (Pro)</option></select>
+    <div id="destWrap" hidden>
+      <label for="destination" id="destLabel">Webhook URL (https)</label>
+      <input id="destination" type="text" placeholder="https://example.com/hook" autocomplete="off">
+      <button class="alt" id="whTest" type="button" hidden>Check webhook URL</button>
+      <div id="whMsg" role="status"></div>
+    </div>
+    <div class="hp" aria-hidden="true"><label for="website">Website</label><input id="website" name="website" tabindex="-1" autocomplete="off"></div>
+    <button id="signupBtn" type="submit">Join waitlist</button>
+  </form>
+  <div id="signupMsg" role="status" aria-live="polite"></div>
+</section>
+
+<div class="foot">
+  <p>Risk screen built from primary-source unlock research and public exchange, hack, and governance feeds. UNKNOWN means we do not have verified data for that check; it is not a clean bill of health. Signal only, not financial advice.</p>
+  <p>Developers and bots: paid per-call checks at <a href="/api/landmine/example">/api/landmine/example</a> · <a href="/pay.html">API pay page</a></p>
+</div>
+</main>
+<script>
+(function(){
+  var $ = function(id){ return document.getElementById(id); };
+  var QUICK = ['ONDO','ARB','SUI','XRP','SKY','HBAR','APT','PYTH','UNI','XLM'];
+  var esc = function(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); };
+  var safeUrl = function(u){ try { var x = new URL(u); return x.protocol === 'https:' ? x.href : null; } catch(e){ return null; } };
+  var msg = function(el, kind, html){ el.innerHTML = html ? '<div class="msg ' + kind + '">' + html + '</div>' : ''; };
+
+  QUICK.forEach(function(t){
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = t;
+    b.onclick = function(){
+      var cur = $('tickers').value.split(/[\s,;]+/).filter(Boolean).map(function(x){ return x.toUpperCase(); });
+      var i = cur.indexOf(t); if (i >= 0) cur.splice(i, 1); else cur.push(t);
+      $('tickers').value = cur.join(', ');
+    };
+    $('chips').appendChild(b);
+  });
+
+  var FLAG_LABEL = { unlock_cliff_45d: 'Unlock cliff ≥3% in 45d', delisting: 'Exchange delisting', exploit_180d: 'Exploit in last 180d', dilution_vote: 'Dilution vote', float_overhang: 'Low float / high FDV' };
+
+  function renderResults(d){
+    var h = '<div class="card"><div class="row"><strong>' + d.scanned + ' token' + (d.scanned === 1 ? '' : 's') + ' scanned</strong><span class="muted">next ' + d.window_days + ' days</span></div><div class="flags">'
+      + ['LANDMINE','WATCH','UNKNOWN','CLEAR'].map(function(v){ return '<span class="badge b-' + v + '">' + v + ': ' + (d.summary[v] || 0) + '</span>'; }).join('') + '</div></div>';
+    if (d.upcoming_cliffs && d.upcoming_cliffs.length) {
+      h += '<div class="card"><strong>Upcoming unlock cliffs in your list</strong><table><tr><th>Token</th><th>Date</th><th>Days</th><th>% circ</th></tr>'
+        + d.upcoming_cliffs.map(function(c){ var u = safeUrl(c.source_url); return '<tr><td>' + esc(c.symbol) + (u ? ' <a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">source</a>' : '') + '</td><td>' + esc(c.date) + '</td><td>' + esc(c.days_until) + '</td><td>' + esc(c.pct_circ == null ? 'n/a' : c.pct_circ + '%') + '</td></tr>'; }).join('')
+        + '</table></div>';
+    }
+    (d.results || []).forEach(function(r){
+      h += '<div class="card"><div class="row"><strong style="font-size:1.1rem">' + esc(r.symbol) + '</strong><span class="badge b-' + esc(r.verdict) + '">' + esc(r.verdict) + '</span></div>';
+      if (r.error) h += '<p class="muted">' + esc(r.error) + '</p>';
+      var f = r.flags || {};
+      h += '<div class="flags">' + Object.keys(FLAG_LABEL).map(function(k){ return '<span class="flag' + (f[k] ? ' on' : '') + '">' + (f[k] ? '⚠ ' : '') + FLAG_LABEL[k] + '</span>'; }).join('') + '</div>';
+      if (r.next_unlock) h += '<p class="muted">Next scheduled unlock: ' + esc(r.next_unlock.date) + ' (' + esc(r.next_unlock.days_until) + 'd)' + (r.next_unlock.pct_circ != null ? ', ' + esc(r.next_unlock.pct_circ) + '% of circulating' : ', size unverified') + '</p>';
+      if (r.headlines && r.headlines.length) h += '<ul>' + r.headlines.map(function(x){ var u = safeUrl(x.source_url); return '<li>' + esc(x.message) + (u ? ' <a href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">source</a>' : '') + '</li>'; }).join('') + '</ul>';
+      if (r.more_reasons) h += '<p class="muted">+' + esc(r.more_reasons) + ' more reason(s) in the full check.</p>';
+      if (r.verdict === 'UNKNOWN') h += '<p class="muted">Some checks have no verified data' + (r.unlock_coverage && r.unlock_coverage !== 'curated_primary' ? ' (unlock schedule: ' + esc(String(r.unlock_coverage).replace(/_/g, ' ')) + ')' : '') + '.</p>';
+      h += '</div>';
+    });
+    h += '<p class="muted">' + esc(d.upgrade_note) + '</p><button class="alt" type="button" id="useScan">Use these tickers for my watchlist</button>';
+    $('results').innerHTML = h;
+    $('useScan').onclick = function(){ $('wlTickers').value = (d.results || []).map(function(r){ return r.symbol; }).join(', '); location.hash = 'plans'; };
+  }
+
+  $('scanBtn').onclick = function(){
+    var v = $('tickers').value.trim();
+    if (!v) { msg($('scanMsg'), 'err', 'Enter at least one ticker.'); return; }
+    $('scanBtn').disabled = true; msg($('scanMsg'), 'info', 'Scanning…'); $('results').innerHTML = '';
+    fetch('/api/landmine/preview', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ symbols: v }) })
+      .then(function(r){ return r.json().then(function(j){ return { ok: r.ok, j: j }; }); })
+      .then(function(x){ if (!x.ok) { msg($('scanMsg'), 'err', esc(x.j.error || 'Scan failed.')); return; } msg($('scanMsg'), '', ''); renderResults(x.j); })
+      .catch(function(){ msg($('scanMsg'), 'err', 'Scan failed. Check your connection and try again.'); })
+      .finally(function(){ $('scanBtn').disabled = false; });
+  };
+
+  var plans = null;
+  function renderPlans(){
+    var box = $('planCards'); box.innerHTML = '';
+    (plans.plans || []).forEach(function(p){
+      var d = document.createElement('div'); d.className = 'plan' + ($('plan').value === p.id ? ' sel' : ''); d.setAttribute('role', 'button'); d.tabIndex = 0;
+      d.innerHTML = '<div class="row"><strong>' + esc(p.name) + '</strong></div><div class="price">$' + esc(p.priceUsdMonth) + '<span class="muted" style="font-size:.9rem">/mo</span></div>'
+        + '<ul>' + p.includes.map(function(i){ return '<li>' + esc(i) + '</li>'; }).join('') + '</ul>';
+      var pick = function(){ $('plan').value = p.id; onPlanChange(); renderPlans(); };
+      d.onclick = pick; d.onkeydown = function(e){ if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } };
+      box.appendChild(d);
+    });
+  }
+  function onPlanChange(){
+    var pro = $('plan').value === 'pro';
+    Array.prototype.forEach.call($('channel').options, function(o){ if (o.value !== 'email') o.disabled = !pro; });
+    if (!pro) $('channel').value = 'email';
+    onChannelChange();
+    if (plans) renderPlans();
+  }
+  function onChannelChange(){
+    var c = $('channel').value;
+    $('destWrap').hidden = (c === 'email');
+    $('whTest').hidden = !(c === 'webhook' || c === 'discord');
+    $('destLabel').textContent = c === 'telegram' ? 'Telegram @username or chat id' : c === 'discord' ? 'Discord webhook URL' : 'Webhook URL (https)';
+  }
+  $('plan').onchange = onPlanChange; $('channel').onchange = onChannelChange;
+
+  fetch('/api/landmine/plans').then(function(r){ return r.json(); }).then(function(j){
+    plans = j; renderPlans();
+    var live = j.billing && j.billing.mode === 'checkout';
+    $('modeNote').textContent = live ? 'Pick a plan and continue to secure checkout.' : 'Paid plans are not open for checkout yet. Join the waitlist and we will email you when alerts go live. Nothing is charged.';
+    $('signupBtn').textContent = live ? 'Continue' : 'Join waitlist';
+  }).catch(function(){ $('modeNote').textContent = 'Join the waitlist and we will email you when alerts go live. Nothing is charged.'; });
+
+  $('whTest').onclick = function(){
+    msg($('whMsg'), 'info', 'Checking…');
+    fetch('/api/landmine/watchlist-webhook-test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ webhookUrl: $('destination').value }) })
+      .then(function(r){ return r.json().then(function(j){ return { ok: r.ok, j: j }; }); })
+      .then(function(x){ msg($('whMsg'), x.ok ? 'ok' : 'err', esc(x.ok ? x.j.note : (x.j.error || 'Invalid webhook URL'))); })
+      .catch(function(){ msg($('whMsg'), 'err', 'Could not check the URL.'); });
+  };
+
+  $('signupForm').onsubmit = function(e){
+    e.preventDefault();
+    var body = { plan: $('plan').value, email: $('email').value, symbols: $('wlTickers').value || $('tickers').value, channel: $('channel').value, destination: $('destination').value, website: $('website').value };
+    $('signupBtn').disabled = true; msg($('signupMsg'), 'info', 'Saving…');
+    fetch('/api/landmine/watchlist-signup', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+      .then(function(r){ return r.json().then(function(j){ return { ok: r.ok, j: j }; }); })
+      .then(function(x){
+        if (!x.ok) { msg($('signupMsg'), 'err', esc(x.j.error || 'Signup failed.')); return; }
+        var j = x.j, h = '<strong>' + (j.updated ? 'Watchlist updated.' : 'You are on the list.') + '</strong> ' + esc(j.plan ? j.plan.name : '') + ' · ' + esc((j.symbols || []).join(', '));
+        h += '<br>' + esc(j.billing && j.billing.note) + '<br>' + esc(j.delivery && j.delivery.note);
+        var cu = j.billing && safeUrl(j.billing.checkout_url);
+        if (cu) h += '<br><a href="' + esc(cu) + '" rel="noopener">Continue to checkout →</a>';
+        msg($('signupMsg'), 'ok', h);
+      })
+      .catch(function(){ msg($('signupMsg'), 'err', 'Signup failed. Try again.'); })
+      .finally(function(){ $('signupBtn').disabled = false; });
+  };
+  onPlanChange();
+})();
+</script>
+</body></html>

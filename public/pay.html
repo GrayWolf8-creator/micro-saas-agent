@@ -17,7 +17,7 @@ optgroup{color:#94a3b8;font-weight:700}
 @media (max-width:380px){body{padding:12px}h1{font-size:1.2rem}button{font-size:1rem;padding:14px}}
 </style></head><body>
 <h1>GW8 x402 Pay</h1>
-<div class="box free">Free (no wallet): <a href="/api/brief/teaser">today's regime only</a> <a href="/api/sample">delayed BTC sample</a> <a href="/track">track</a> <a href="/llms.txt">docs</a> <a href="/agents.md">agent guide</a></div>
+<div class="box free">Free (no wallet): <a href="/api/brief/teaser">today's regime only</a> <a href="/api/sample">delayed BTC sample</a> <a href="/track">track</a> <a href="/llms.txt">docs</a> <a href="/agents.md">agent guide</a> <a href="/landmine">crypto landmine alerts</a></div>
 <div class="box">✅ No charge on failure: payment settles only after your data is ready. Every paid response carries a receipt (Ed25519-signed when signing is enabled; see /.well-known/gw8-receipt-key `enabled`) (<a href="/.well-known/gw8-receipt-key">key</a>). Best value: <b>day pass $1.00</b> = 24h of every paid endpoint.</div>
 <div class="box">Open this page inside the MetaMask or Coinbase Wallet app browser. Use a wallet that is <b>not</b> the payout wallet, on Base, holding a little USDC. No gas needed — you only sign; the facilitator pays gas.</div>
 <label for="ep">Endpoint</label>
@@ -56,6 +56,9 @@ optgroup{color:#94a3b8;font-weight:700}
 <option value="/api/truck/fuel-surcharge?padd=4&amp;base=1.25&amp;mpg=6|GET">/api/truck/fuel-surcharge EIA diesel — $0.005</option>
 <option value="/api/landmine/ONDO|GET">/api/landmine/{symbol} crypto landmine check — $0.01</option>
 <option value="/api/landmine/calendar?days=45|GET">/api/landmine/calendar unlock cliffs — $0.005</option>
+<option value="/api/gatekeeper/ONDO?chain=ethereum&amp;address=0xfAbA6f8e4a5E8Ab82F62fe7C39859FA577269BE3|GET">/api/gatekeeper/{symbol} pre-trade gatekeeper — $0.02</option>
+<option value="/api/genius-act/stablecoin/USDC|GET">/api/genius-act/stablecoin/{symbol} GENIUS Act check — $0.01</option>
+<option value="/api/genius-act/stablecoins|GET">/api/genius-act/stablecoins GENIUS Act table — $0.005</option>
 </optgroup>
 </select>
 <label for="hook">Webhook URL (only for subscribe options)</label>

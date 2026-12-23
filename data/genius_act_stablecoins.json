@@ -1,0 +1,675 @@
+{
+  "schema_version": 1,
+  "curated_by": "GW8 Capital (primary and issuer public sources only; every field cites a source)",
+  "checked_at": "2026-12-23",
+  "policy": "Only facts read from the cited source are recorded. Anything not verified is null and is reported as UNKNOWN. A national trust bank charter is NOT recorded as a GENIUS Act permitted payment stablecoin issuer approval.",
+  "statute": {
+    "name": "Guiding and Establishing National Innovation for U.S. Stablecoins Act (GENIUS Act), Public Law 119-27",
+    "enacted": "2025-07-18",
+    "source_url": "https://www.govinfo.gov/content/pkg/PLAW-119publ27/html/PLAW-119publ27.htm",
+    "effective_date": {
+      "date": "2027-01-18",
+      "rule": "Section 20: the earlier of 18 months after enactment (Jan 18, 2027) or 120 days after the primary Federal payment stablecoin regulators issue any final implementing regulations.",
+      "regulator_statements": [
+        {
+          "fact": "OCC Bulletin 2026-51 (Oct 21, 2026): payment stablecoin issuers in the United States must comply with the GENIUS Act beginning January 18, 2027.",
+          "source_url": "https://www.occ.gov/news-issuances/bulletins/2026/bulletin-2026-51.html"
+        },
+        {
+          "fact": "FDIC final rule (approved Dec 10, 2026) states it will be effective on January 18, 2027.",
+          "source_url": "https://www.fdic.gov/news/financial-institution-letters/2026/final-rulemaking-establish-genius-act-requirements-and"
+        }
+      ]
+    },
+    "key_dates": [
+      {
+        "date": "2027-01-18",
+        "event": "GENIUS Act effective date. Section 3(a): unlawful for any person other than a permitted payment stablecoin issuer to issue a payment stablecoin in the United States.",
+        "cite": "Sec. 3(a), Sec. 20"
+      },
+      {
+        "date": "2028-01-18",
+        "event": "Latest end of the Section 5(f) waiver window (a waiver may run up to 12 months beginning on the effective date), for eligible applicants with a pending application on the effective date.",
+        "cite": "Sec. 5(f)"
+      },
+      {
+        "date": "2028-07-18",
+        "event": "Section 3(b)(1): unlawful for a digital asset service provider to offer or sell a payment stablecoin to a person in the United States unless issued by a permitted payment stablecoin issuer (subject to exceptions).",
+        "cite": "Sec. 3(b)(1)"
+      }
+    ],
+    "criteria": [
+      {
+        "id": "permitted_issuer",
+        "title": "Permitted issuer",
+        "requirement": "Only a permitted payment stablecoin issuer (a person formed in the United States that is an approved subsidiary of an insured depository institution, a Federal qualified payment stablecoin issuer, or a State qualified payment stablecoin issuer) may issue a payment stablecoin in the United States.",
+        "cite": "Sec. 2(23), Sec. 3(a)"
+      },
+      {
+        "id": "reserves_1to1",
+        "title": "1:1 reserves in permitted assets",
+        "requirement": "Identifiable reserves backing outstanding payment stablecoins on an at least 1 to 1 basis, limited to: U.S. currency or Federal Reserve balances; demand deposits (or other deposits withdrawable on request) or insured shares at insured depository institutions; Treasury bills, notes or bonds with remaining maturity of 93 days or less (or issued with maturity of 93 days or less); overnight Treasury-backed repurchase agreements (issuer as seller); overnight reverse repurchase agreements collateralized by Treasuries (tri-party, centrally cleared, or bilateral with an adequately creditworthy counterparty); registered government money market funds invested solely in those assets; other similarly liquid Federal Government-issued assets approved by the regulator; or tokenized forms of listed reserves.",
+        "cite": "Sec. 4(a)(1)(A)"
+      },
+      {
+        "id": "no_rehypothecation",
+        "title": "No pledging or reuse of reserves",
+        "requirement": "Required reserves may not be pledged, rehypothecated or reused except in narrow listed cases.",
+        "cite": "Sec. 4(a)(2)"
+      },
+      {
+        "id": "redemption_policy",
+        "title": "Public redemption policy and fees",
+        "requirement": "Publicly disclose the redemption policy with clear procedures for timely redemption, and plainly disclose all purchase and redemption fees (fee changes need at least 7 days' prior notice).",
+        "cite": "Sec. 4(a)(1)(B)"
+      },
+      {
+        "id": "monthly_reserve_report",
+        "title": "Monthly reserve composition report",
+        "requirement": "Publish on the issuer's website the monthly composition of reserves: total outstanding payment stablecoins, and the amount and composition of reserves including average tenor and geographic location of custody of each category.",
+        "cite": "Sec. 4(a)(1)(C)"
+      },
+      {
+        "id": "monthly_examination_certification",
+        "title": "Monthly examination and CEO/CFO certification",
+        "requirement": "Each month the previous month-end report is examined by a registered public accounting firm, and the CEO and CFO submit a certification of its accuracy to the regulator.",
+        "cite": "Sec. 4(a)(3)"
+      },
+      {
+        "id": "annual_audited_financials",
+        "title": "Annual audited financial statements (large issuers)",
+        "requirement": "A permitted issuer with more than $50 billion in consolidated total outstanding issuance prepares audited annual financial statements, publishes them and submits them to its regulator.",
+        "cite": "Sec. 4(a)(10)"
+      },
+      {
+        "id": "bsa_aml_sanctions",
+        "title": "BSA/AML and sanctions",
+        "requirement": "A permitted issuer is a financial institution under the Bank Secrecy Act: AML program, recordkeeping, suspicious transaction reporting, capability to block, freeze and reject impermissible transactions, customer identification, and sanctions compliance.",
+        "cite": "Sec. 4(a)(5)"
+      },
+      {
+        "id": "lawful_orders",
+        "title": "Lawful orders",
+        "requirement": "A permitted issuer may issue only if it has the technological capability to comply, and will comply, with lawful orders (seize, freeze, burn or block).",
+        "cite": "Sec. 4(a)(6)(B)"
+      },
+      {
+        "id": "no_interest_yield",
+        "title": "No interest or yield from the issuer",
+        "requirement": "No permitted or foreign payment stablecoin issuer shall pay the holder any form of interest or yield (cash, tokens or other consideration) solely in connection with holding, using or retaining the payment stablecoin.",
+        "cite": "Sec. 4(a)(11)"
+      },
+      {
+        "id": "foreign_issuer_path",
+        "title": "Foreign issuer path",
+        "requirement": "A foreign issuer is excepted from Section 3 only if its home regime is determined comparable by Treasury, it is registered with the OCC, it holds reserves in a U.S. financial institution sufficient for U.S. customer liquidity demands (unless a reciprocal arrangement permits otherwise), and its home jurisdiction is not under comprehensive U.S. sanctions or a primary money laundering concern. Separately, Section 3(b)(2) and 8(a) bar service providers from offering a foreign-issued payment stablecoin in the U.S. unless the issuer can comply with lawful orders and any Section 18 reciprocal arrangement.",
+        "cite": "Sec. 3(b)(2), Sec. 8(a), Sec. 18(a)"
+      },
+      {
+        "id": "state_option",
+        "title": "State regime option",
+        "requirement": "A State qualified issuer with consolidated outstanding issuance of not more than $10 billion may opt for a State regime substantially similar to the Federal framework.",
+        "cite": "Sec. 4(c)(1)"
+      }
+    ],
+    "implementation_status": [
+      {
+        "date": "2026-10-21",
+        "fact": "OCC issued its final GENIUS Act rule (Bulletin 2026-50; 91 FR 67000, Oct 23, 2026).",
+        "source_url": "https://www.occ.gov/news-issuances/bulletins/2026/bulletin-2026-51.html"
+      },
+      {
+        "date": "2026-12-10",
+        "fact": "FDIC Board approved its final rule on applications and standards for FDIC-supervised permitted issuers; effective January 18, 2027. The rule notes redemption within two business days for FDIC-supervised issuers.",
+        "source_url": "https://www.fdic.gov/news/financial-institution-letters/2026/final-rulemaking-establish-genius-act-requirements-and"
+      },
+      {
+        "date": "2026-12-22",
+        "fact": "OCC Bulletin 2026-67: OCC is considering revisions to the 12-month operational backstop requirement in its final rule.",
+        "source_url": "https://www.occ.gov/news-issuances/bulletins/2026/bulletin-2026-67.html"
+      },
+      {
+        "date": "2026-12-23",
+        "fact": "Treasury published a final rule on principles for State-level regimes and a transitional safe harbor letting existing State-licensed issuers continue for up to twelve months while State certification proceeds.",
+        "source_url": "https://home.treasury.gov/news/press-releases/sb0721"
+      },
+      {
+        "date": "2026-12-23",
+        "fact": "OCC GENIUS Act page lists the OCC as now accepting applications and waiver requests. Applications listed: 1MONEY USA, INC. (received 12/16/2026, pending) and Anzens, Inc. (received 12/18/2026, pending). No approval is listed.",
+        "source_url": "https://www.occ.gov/topics/charters-and-licensing/genius-act/index-genius-act.html"
+      }
+    ],
+    "occ_public_applications": {
+      "source_url": "https://www.occ.gov/topics/charters-and-licensing/genius-act/index-genius-act.html",
+      "checked_at": "2026-12-23",
+      "applications": [
+        {
+          "date_received": "2026-12-16",
+          "applicant": "1MONEY USA, INC.",
+          "type": "License",
+          "status": "Pending"
+        },
+        {
+          "date_received": "2026-12-18",
+          "applicant": "Anzens, Inc.",
+          "type": "License",
+          "status": "Pending"
+        }
+      ],
+      "approvals_listed": 0,
+      "note": "The OCC public table is the only approval list checked. Absence from it is recorded as NOT_LISTED_AS_APPROVED, not as a finding that the issuer has not applied elsewhere (for example with the FDIC or a State regulator)."
+    }
+  },
+  "status_labels": {
+    "US_ISSUER_APPROVAL_NOT_LISTED": "U.S. issuer. No GENIUS Act permitted-issuer approval for this issuer appears on the OCC public applications list checked on 2026-12-23.",
+    "US_ISSUER_APPLICATION_LISTED": "U.S. issuer. A GENIUS Act application from this issuer appears on the OCC public list.",
+    "US_ISSUER_APPROVED": "U.S. issuer. A GENIUS Act permitted-issuer approval appears on the OCC public list.",
+    "FOREIGN_ISSUER_PATH": "Issuer is not formed in the United States. Access depends on the foreign-issuer path in Sections 3(b)(2), 8 and 18.",
+    "OUTSIDE_PAYMENT_STABLECOIN_MODEL": "Backing model differs from the fiat-reserve payment stablecoin model in Section 4(a)(1)(A). Whether the GENIUS Act applies is a legal question this check does not decide.",
+    "UNKNOWN": "Not enough verified public information, or symbol not covered."
+  },
+  "stablecoins": {
+    "USDC": {
+      "symbol": "USDC",
+      "name": "USD Coin",
+      "issuer": {
+        "name": "Circle Internet Financial, LLC",
+        "formed_in_us": true,
+        "regulator_note": "USDC issued by Circle is regulated as stored value or prepaid access under U.S. state money transmission laws (per USDC terms). Circle received final OCC approval to establish Circle National Trust (First National Digital Currency Bank, N.A.) on July 10, 2026; that is a trust bank charter, not a listed GENIUS Act permitted-issuer approval.",
+        "sources": [
+          "https://www.circle.com/legal/usdc-terms",
+          "https://www.circle.com/pressroom/circle-receives-final-occ-approval-to-establish-national-trust-bank"
+        ]
+      },
+      "genius_approval": {
+        "status": "NOT_LISTED_AS_APPROVED",
+        "source_url": "https://www.occ.gov/topics/charters-and-licensing/genius-act/index-genius-act.html"
+      },
+      "reserves": {
+        "as_of": "2026-12-21",
+        "summary": "Circle reports reserves held for USDC holders in categories: other bank deposits, deposits at systemically important institutions, overnight reverse Treasury repo, and <3-month Treasuries (which may be held via the Circle Reserve Fund, a 2a-7 money market fund managed by BlackRock).",
+        "listed_permitted_categories": [
+          "demand deposits / insured shares at insured depository institutions",
+          "overnight reverse repurchase agreements collateralized by Treasuries",
+          "Treasury bills with remaining maturity under 3 months",
+          "government money market fund"
+        ],
+        "non_listed_categories_reported": [],
+        "screen": "NO_NON_LISTED_CATEGORY_REPORTED",
+        "source_url": "https://www.circle.com/transparency"
+      },
+      "reserve_reporting": {
+        "frequency": "weekly reserve holdings; monthly third-party assurance by a Big Four accounting firm under AICPA attestation standards",
+        "source_url": "https://www.circle.com/transparency"
+      },
+      "yield": {
+        "issuer_pays_holder_yield": false,
+        "note": "USDC terms: USDC is not designed to intrinsically create returns for holders.",
+        "source_url": "https://www.circle.com/legal/usdc-terms"
+      },
+      "watchouts": [
+        "Permitted-issuer approval not listed on the OCC public list as of 2026-12-23.",
+        "Treasury maturity is described as <3 months; the statute uses 93 days or less."
+      ]
+    },
+    "USDT": {
+      "symbol": "USDT",
+      "name": "Tether USD₮",
+      "issuer": {
+        "name": "Tether International, S.A. de C.V.",
+        "formed_in_us": false,
+        "regulator_note": "Tether's transparency page and Q3 2026 reserves report name Tether International, S.A. de C.V. as the issuer. No Treasury comparability determination or OCC foreign-issuer registration for USDT was found in this check.",
+        "sources": [
+          "https://tether.to/en/transparency/",
+          "https://tether.io/news/tether-generates-1-5-billion-in-q3-net-operating-profit-as-reserve-buffer-doubles-to-almost-8-billion/"
+        ]
+      },
+      "genius_approval": {
+        "status": "FOREIGN_PATH_NOT_VERIFIED",
+        "source_url": null
+      },
+      "reserves": {
+        "as_of": "2026-09-30",
+        "summary": "Q3 2026 reserves report (BDO ISAE 3000R assurance): total reserves $191.45B. U.S. Treasury bills $122.84B, overnight reverse repos $9.52B, term reverse repos $7.18B, non-U.S. Treasury bills $22.0M, cash & bank deposits $20.4M, corporate bonds $63.9M, precious metals $19.08B, bitcoin $8.37B, public equities $4.18B, other investments $6.00B, secured loans $14.18B.",
+        "listed_permitted_categories": [
+          "U.S. Treasury bills (weighted average maturity under 90 days)",
+          "overnight reverse repurchase agreements collateralized by U.S. Treasuries",
+          "cash & bank deposits"
+        ],
+        "non_listed_categories_reported": [
+          "term reverse repurchase agreements (residual average maturity under 90 days; statute allows overnight)",
+          "non-U.S. Treasury bills",
+          "corporate bonds",
+          "precious metals (gold)",
+          "bitcoin",
+          "public equities",
+          "other investments",
+          "secured loans"
+        ],
+        "screen": "NON_LISTED_CATEGORIES_REPORTED",
+        "source_url": "https://assets.ctfassets.net/vyse88cgwfbl/7nQYtcoP9GxIUFSyro2dGK/8d0521470b9e99c8c0831019cabea4ee/ISAE_3000R_-_Opinion_Tether_International_Financial_Figure_30-09-2026.pdf"
+      },
+      "reserve_reporting": {
+        "frequency": "quarterly Financial Figures and Reserves Report with BDO assurance (Q3 2026 report dated as of Sept 30, 2026)",
+        "source_url": "https://tether.io/news/tether-generates-1-5-billion-in-q3-net-operating-profit-as-reserve-buffer-doubles-to-almost-8-billion/"
+      },
+      "yield": {
+        "issuer_pays_holder_yield": null,
+        "note": "Not verified from an issuer source in this check.",
+        "source_url": null
+      },
+      "watchouts": [
+        "Foreign issuer path: comparability determination and OCC registration not verified.",
+        "Reported reserves include gold, bitcoin, equities, secured loans, corporate bonds and term repos, which are not listed permitted reserve categories in Sec. 4(a)(1)(A).",
+        "Reserves reports are quarterly, while Sec. 4(a)(1)(C) calls for monthly composition reports.",
+        "Tether's separate U.S. product USA₮ (USAT) is a different token with a U.S. issuer; see USAT."
+      ]
+    },
+    "PYUSD": {
+      "symbol": "PYUSD",
+      "name": "PayPal USD",
+      "issuer": {
+        "name": "Paxos Trust Company N.A.",
+        "formed_in_us": true,
+        "regulator_note": "Paxos says PYUSD issuance and reserves are subject to OCC oversight. Paxos converted its NYDFS trust charter to an OCC national trust charter on December 12, 2025; that conversion is not a listed GENIUS Act permitted-issuer approval.",
+        "sources": [
+          "https://paxos.com/pyusd-transparency/",
+          "https://www.paxos.com/pyusd",
+          "https://www.paxos.com/newsroom/occ-approves-paxos-application-to-convert-to-occ-trust-paxos-to-complete-conversion-imminently-to-become-a-federally-regulated-blockchain-infrastructure-provider"
+        ]
+      },
+      "genius_approval": {
+        "status": "NOT_LISTED_AS_APPROVED",
+        "source_url": "https://www.occ.gov/topics/charters-and-licensing/genius-act/index-genius-act.html"
+      },
+      "reserves": {
+        "as_of": null,
+        "summary": "Paxos states PYUSD reserves are held 100% in US dollar deposits, US treasuries and cash equivalents.",
+        "listed_permitted_categories": [
+          "US dollar deposits",
+          "US treasuries",
+          "cash equivalents (composition not broken out)"
+        ],
+        "non_listed_categories_reported": [],
+        "screen": "NOT_VERIFIED_DETAIL",
+        "source_url": "https://www.paxos.com/pyusd"
+      },
+      "reserve_reporting": {
+        "frequency": "monthly reserve reports; KPMG LLP attestation reports under AICPA standards for reports posted on or after Feb 28, 2025",
+        "source_url": "https://paxos.com/pyusd-transparency/"
+      },
+      "yield": {
+        "issuer_pays_holder_yield": null,
+        "note": "Not verified from an issuer source in this check.",
+        "source_url": null
+      },
+      "watchouts": [
+        "Permitted-issuer approval not listed on the OCC public list as of 2026-12-23.",
+        "'Cash equivalents' is not broken out publicly on the page read; Treasury maturity not verified."
+      ]
+    },
+    "USDP": {
+      "symbol": "USDP",
+      "name": "Pax Dollar",
+      "issuer": {
+        "name": "Paxos Trust Company (Paxos docs name Paxos Trust Company, LLC)",
+        "formed_in_us": true,
+        "regulator_note": "Paxos converted its NYDFS trust charter to an OCC national trust charter on December 12, 2025; that conversion is not a listed GENIUS Act permitted-issuer approval.",
+        "sources": [
+          "https://docs.paxos.com/guides/stablecoin/usdp",
+          "https://www.paxos.com/newsroom/occ-approves-paxos-application-to-convert-to-occ-trust-paxos-to-complete-conversion-imminently-to-become-a-federally-regulated-blockchain-infrastructure-provider"
+        ]
+      },
+      "genius_approval": {
+        "status": "NOT_LISTED_AS_APPROVED",
+        "source_url": "https://www.occ.gov/topics/charters-and-licensing/genius-act/index-genius-act.html"
+      },
+      "reserves": {
+        "as_of": null,
+        "summary": "Paxos states USDP reserves are held 100% in cash and cash equivalents.",
+        "listed_permitted_categories": [
+          "cash and cash equivalents (composition not broken out)"
+        ],
+        "non_listed_categories_reported": [],
+        "screen": "NOT_VERIFIED_DETAIL",
+        "source_url": "https://www.paxos.com/usdp"
+      },
+      "reserve_reporting": {
+        "frequency": "monthly reserve reports; KPMG LLP attestation reports under AICPA standards for reports posted on or after Feb 28, 2025",
+        "source_url": "https://www.paxos.com/usdp-transparency"
+      },
+      "yield": {
+        "issuer_pays_holder_yield": null,
+        "note": "Not verified from an issuer source in this check.",
+        "source_url": null
+      },
+      "watchouts": [
+        "Permitted-issuer approval not listed on the OCC public list as of 2026-12-23.",
+        "Reserve composition detail not verified."
+      ]
+    },
+    "RLUSD": {
+      "symbol": "RLUSD",
+      "name": "Ripple USD",
+      "issuer": {
+        "name": "Standard Custody & Trust Company (Ripple; Ripple's RLUSD page names Ripple Custody & Trust Co.)",
+        "formed_in_us": true,
+        "regulator_note": "RLUSD is issued by Ripple's NYDFS-regulated limited purpose trust company. Ripple National Trust Bank received final OCC approval on Oct 26, 2026 to manage RLUSD reserves; Ripple states RLUSD continues to be issued by the NYDFS trust. A trust bank charter is not a listed GENIUS Act permitted-issuer approval.",
+        "sources": [
+          "https://ripple.com/ripple-press/ripple-receives-final-occ-approval-to-establish-national-trust-bank/",
+          "https://ripple.com/solutions/stablecoin/"
+        ]
+      },
+      "genius_approval": {
+        "status": "NOT_LISTED_AS_APPROVED",
+        "source_url": "https://www.occ.gov/topics/charters-and-licensing/genius-act/index-genius-act.html"
+      },
+      "reserves": {
+        "as_of": null,
+        "summary": "Ripple states RLUSD is backed 1:1 by U.S. dollar deposits, U.S. government securities, and other cash equivalents; BNY is primary reserve custodian.",
+        "listed_permitted_categories": [
+          "U.S. dollar deposits",
+          "U.S. government securities (maturity not stated)",
+          "other cash equivalents (not broken out)"
+        ],
+        "non_listed_categories_reported": [],
+        "screen": "NOT_VERIFIED_DETAIL",
+        "source_url": "https://ripple.com/ripple-press/ripple-receives-final-occ-approval-to-establish-national-trust-bank/"
+      },
+      "reserve_reporting": {
+        "frequency": "monthly independent third-party attestations",
+        "source_url": "https://ripple.com/ripple-press/ripple-receives-final-occ-approval-to-establish-national-trust-bank/"
+      },
+      "yield": {
+        "issuer_pays_holder_yield": null,
+        "note": "Not verified from an issuer source in this check.",
+        "source_url": null
+      },
+      "watchouts": [
+        "Permitted-issuer approval not listed on the OCC public list as of 2026-12-23.",
+        "Maturity of U.S. government securities held not verified against the 93-day limit."
+      ]
+    },
+    "USDG": {
+      "symbol": "USDG",
+      "name": "Global Dollar",
+      "issuer": {
+        "name": "Paxos Digital Singapore (also issued by Paxos Issuance Europe)",
+        "formed_in_us": false,
+        "regulator_note": "Paxos docs: USDG is issued by Paxos Digital Singapore, a Major Payments Institution supervised by the Monetary Authority of Singapore, and by Paxos Issuance Europe under FIN-FSA supervision (MiCA).",
+        "sources": [
+          "https://docs.paxos.com/guides/stablecoin/usdg"
+        ]
+      },
+      "genius_approval": {
+        "status": "FOREIGN_PATH_NOT_VERIFIED",
+        "source_url": null
+      },
+      "reserves": {
+        "as_of": null,
+        "summary": "Paxos publishes monthly reports on USDG reserve composition; detailed composition not read in this check.",
+        "listed_permitted_categories": [],
+        "non_listed_categories_reported": [],
+        "screen": "NOT_VERIFIED_DETAIL",
+        "source_url": "https://docs.paxos.com/guides/stablecoin/usdg"
+      },
+      "reserve_reporting": {
+        "frequency": "monthly reserve composition reports and third-party attestation reports (KPMG LLP under ISCA standards for reports posted on or after Feb 27, 2026)",
+        "source_url": "https://www.paxos.com/usdg-transparency"
+      },
+      "yield": {
+        "issuer_pays_holder_yield": null,
+        "note": "Not verified from an issuer source in this check.",
+        "source_url": null
+      },
+      "watchouts": [
+        "Foreign issuer path: comparability determination and OCC registration not verified.",
+        "Reserve composition detail not verified."
+      ]
+    },
+    "USAT": {
+      "symbol": "USAT",
+      "name": "USA₮",
+      "issuer": {
+        "name": "Anchorage Digital Bank, National Association",
+        "formed_in_us": true,
+        "regulator_note": "The June 30, 2026 USAT reserve report states Anchorage Digital Bank, N.A. is a federally chartered national trust bank regulated by the OCC and is the issuer of USAT. That charter is not a listed GENIUS Act permitted-issuer approval.",
+        "sources": [
+          "https://learn.anchorage.com/06.30.26_USAT-Stablecoin-Attestation-Report.pdf"
+        ]
+      },
+      "genius_approval": {
+        "status": "NOT_LISTED_AS_APPROVED",
+        "source_url": "https://www.occ.gov/topics/charters-and-licensing/genius-act/index-genius-act.html"
+      },
+      "reserves": {
+        "as_of": "2026-06-30",
+        "summary": "June 30, 2026 report: cash in demand deposit accounts at FDIC-insured depository institutions $17,708,363 and overnight reverse repurchase agreements collateralized by U.S. Treasury securities $159,715,000 (6/30 to 7/1/2026), against 176,794,845 redeemable USAT.",
+        "listed_permitted_categories": [
+          "demand deposits at insured depository institutions",
+          "overnight reverse repurchase agreements collateralized by U.S. Treasuries"
+        ],
+        "non_listed_categories_reported": [],
+        "screen": "NO_NON_LISTED_CATEGORY_REPORTED",
+        "source_url": "https://learn.anchorage.com/06.30.26_USAT-Stablecoin-Attestation-Report.pdf"
+      },
+      "reserve_reporting": {
+        "frequency": "reserve report examined by an independent accountant under AICPA attestation standards (report as of June 30, 2026 read; cadence not verified)",
+        "source_url": "https://learn.anchorage.com/06.30.26_USAT-Stablecoin-Attestation-Report.pdf"
+      },
+      "yield": {
+        "issuer_pays_holder_yield": null,
+        "note": "Not verified from an issuer source in this check.",
+        "source_url": null
+      },
+      "watchouts": [
+        "Permitted-issuer approval not listed on the OCC public list as of 2026-12-23.",
+        "Reserve figures read are from June 30, 2026; newer reports were not checked."
+      ]
+    },
+    "USDS": {
+      "symbol": "USDS",
+      "name": "Sky Dollar USDS",
+      "issuer": {
+        "name": "Sky Protocol (formerly MakerDAO), decentralized protocol",
+        "formed_in_us": null,
+        "regulator_note": "No single company issuer was verified. Backing is overcollateralized positions in smart contracts, including USDC in the Peg Stability Module, crypto lending and Treasury exposure (secondary source).",
+        "sources": [
+          "https://stablecoininsider.org/what-backs-dai-usds/"
+        ]
+      },
+      "genius_approval": {
+        "status": "NOT_APPLICABLE_OR_UNKNOWN",
+        "source_url": null
+      },
+      "reserves": {
+        "as_of": null,
+        "summary": "Overcollateralized on-chain positions rather than reserves held by a company (secondary source).",
+        "listed_permitted_categories": [],
+        "non_listed_categories_reported": [
+          "crypto collateral",
+          "on-chain lending positions"
+        ],
+        "screen": "DIFFERENT_BACKING_MODEL",
+        "source_url": "https://stablecoininsider.org/what-backs-dai-usds/"
+      },
+      "reserve_reporting": {
+        "frequency": "on-chain data; no company monthly reserve report verified",
+        "source_url": "https://stablecoininsider.org/what-backs-dai-usds/"
+      },
+      "yield": {
+        "issuer_pays_holder_yield": null,
+        "note": "Sky savings rates are set by Sky governance (secondary source, Dec 9, 2026). Whether this is issuer-paid yield under Sec. 4(a)(11) is a legal question not decided here.",
+        "source_url": "https://stablecoininsider.org/what-backs-dai-usds/"
+      },
+      "watchouts": [
+        "Backing model differs from the fiat-reserve model in Sec. 4(a)(1)(A).",
+        "Savings rates paid to holders are a watch item under the yield prohibition if the token were treated as a payment stablecoin.",
+        "Facts come from a secondary source; primary Sky disclosures were not readable in this check."
+      ]
+    },
+    "DAI": {
+      "symbol": "DAI",
+      "name": "Dai",
+      "issuer": {
+        "name": "Sky Protocol (formerly MakerDAO), decentralized protocol",
+        "formed_in_us": null,
+        "regulator_note": "No single company issuer was verified. Backing is overcollateralized positions in smart contracts, including USDC in the Peg Stability Module, crypto lending and Treasury exposure (secondary source).",
+        "sources": [
+          "https://stablecoininsider.org/what-backs-dai-usds/"
+        ]
+      },
+      "genius_approval": {
+        "status": "NOT_APPLICABLE_OR_UNKNOWN",
+        "source_url": null
+      },
+      "reserves": {
+        "as_of": null,
+        "summary": "Overcollateralized on-chain positions rather than reserves held by a company (secondary source).",
+        "listed_permitted_categories": [],
+        "non_listed_categories_reported": [
+          "crypto collateral",
+          "on-chain lending positions"
+        ],
+        "screen": "DIFFERENT_BACKING_MODEL",
+        "source_url": "https://stablecoininsider.org/what-backs-dai-usds/"
+      },
+      "reserve_reporting": {
+        "frequency": "on-chain data; no company monthly reserve report verified",
+        "source_url": "https://stablecoininsider.org/what-backs-dai-usds/"
+      },
+      "yield": {
+        "issuer_pays_holder_yield": null,
+        "note": "Sky savings rates are set by Sky governance (secondary source, Dec 9, 2026). Whether this is issuer-paid yield under Sec. 4(a)(11) is a legal question not decided here.",
+        "source_url": "https://stablecoininsider.org/what-backs-dai-usds/"
+      },
+      "watchouts": [
+        "Backing model differs from the fiat-reserve model in Sec. 4(a)(1)(A).",
+        "Savings rates paid to holders are a watch item under the yield prohibition if the token were treated as a payment stablecoin.",
+        "Facts come from a secondary source; primary Sky disclosures were not readable in this check."
+      ]
+    },
+    "FDUSD": {
+      "symbol": "FDUSD",
+      "name": "First Digital USD",
+      "issuer": {
+        "name": "FD121 (BVI) Limited",
+        "formed_in_us": false,
+        "regulator_note": "The May 2026 reserves attestation report is addressed to FD121 (BVI) Limited, British Virgin Islands; reserves are held by a related Hong Kong trust company.",
+        "sources": [
+          "https://cdn.prod.website-files.com/675ab99bf1f7ea944d49a55b/6a2f9a98de45e959f303bb7f_ISAE3000%20-%20Attestation%20Report%20on%20Reserves%20Account%20(May%202026).pdf"
+        ]
+      },
+      "genius_approval": {
+        "status": "FOREIGN_PATH_NOT_VERIFIED",
+        "source_url": null
+      },
+      "reserves": {
+        "as_of": "2026-05-31",
+        "summary": "May 31, 2026 limited-assurance report (AOGB CPA): reserves include U.S. Treasury bills with maturities from June 4 to July 21, 2026.",
+        "listed_permitted_categories": [
+          "U.S. Treasury bills"
+        ],
+        "non_listed_categories_reported": [],
+        "screen": "NOT_VERIFIED_DETAIL",
+        "source_url": "https://cdn.prod.website-files.com/675ab99bf1f7ea944d49a55b/6a2f9a98de45e959f303bb7f_ISAE3000%20-%20Attestation%20Report%20on%20Reserves%20Account%20(May%202026).pdf"
+      },
+      "reserve_reporting": {
+        "frequency": "monthly limited-assurance report under ISAE 3000 (Revised)",
+        "source_url": "https://cdn.prod.website-files.com/675ab99bf1f7ea944d49a55b/6a2f9a98de45e959f303bb7f_ISAE3000%20-%20Attestation%20Report%20on%20Reserves%20Account%20(May%202026).pdf"
+      },
+      "yield": {
+        "issuer_pays_holder_yield": null,
+        "note": "Not verified from an issuer source in this check.",
+        "source_url": null
+      },
+      "watchouts": [
+        "Foreign issuer path: comparability determination and OCC registration not verified.",
+        "Figures read are from May 31, 2026; newer reports were not checked.",
+        "Full reserve breakdown beyond the Treasury bill listing was not verified."
+      ]
+    },
+    "USDE": {
+      "symbol": "USDE",
+      "name": "Ethena USDe",
+      "issuer": {
+        "name": "Ethena protocol",
+        "formed_in_us": null,
+        "regulator_note": "Ethena describes USDe as backed by a portfolio including spot crypto hedged with short derivatives, liquid stablecoins and real-world assets. No permitted-issuer status applies or was verified.",
+        "sources": [
+          "https://docs.ethena.fi/backing-assets/overview"
+        ]
+      },
+      "genius_approval": {
+        "status": "NOT_APPLICABLE_OR_UNKNOWN",
+        "source_url": null
+      },
+      "reserves": {
+        "as_of": null,
+        "summary": "Delta-neutral backing: volatile assets paired with short derivatives, plus liquid stablecoins and short-duration real-world assets (Ethena docs).",
+        "listed_permitted_categories": [],
+        "non_listed_categories_reported": [
+          "spot crypto hedged with derivatives",
+          "DeFi and institutional lending positions"
+        ],
+        "screen": "DIFFERENT_BACKING_MODEL",
+        "source_url": "https://docs.ethena.fi/backing-assets/overview"
+      },
+      "reserve_reporting": {
+        "frequency": "protocol transparency dashboard; company monthly reserve report not verified",
+        "source_url": "https://docs.ethena.fi/backing-assets/overview"
+      },
+      "yield": {
+        "issuer_pays_holder_yield": null,
+        "note": "Staked USDe (sUSDe) earns protocol rewards; whether the GENIUS Act yield rule reaches it is a legal question not decided here.",
+        "source_url": "https://www.forbes.com/sites/digital-assets/2026/06/15/ethenas-usde-pays-yield-legally-and-the-genius-act-has-no-answer-for-it/"
+      },
+      "watchouts": [
+        "Backing model differs from the fiat-reserve model in Sec. 4(a)(1)(A).",
+        "Yield on staked USDe is a watch item."
+      ]
+    },
+    "TUSD": {
+      "symbol": "TUSD",
+      "name": "TrueUSD",
+      "issuer": {
+        "name": null,
+        "formed_in_us": null,
+        "regulator_note": "TUSD transparency page does not name the issuing company. Third-party reporting links TUSD to Techteryx; not verified from a TUSD primary source in this check.",
+        "sources": [
+          "https://tusd.io/transparency"
+        ]
+      },
+      "genius_approval": {
+        "status": "UNKNOWN",
+        "source_url": null
+      },
+      "reserves": {
+        "as_of": null,
+        "summary": "TUSD says daily attestation reports by Moore Hong Kong cover its reserves and reserve breakdown; composition not read in this check.",
+        "listed_permitted_categories": [],
+        "non_listed_categories_reported": [],
+        "screen": "NOT_VERIFIED_DETAIL",
+        "source_url": "https://tusd.io/transparency"
+      },
+      "reserve_reporting": {
+        "frequency": "daily attestation reports by Moore Hong Kong (per TUSD)",
+        "source_url": "https://tusd.io/transparency"
+      },
+      "yield": {
+        "issuer_pays_holder_yield": null,
+        "note": "Not verified from an issuer source in this check.",
+        "source_url": null
+      },
+      "watchouts": [
+        "Issuer entity and domicile not verified from a primary source.",
+        "Reserve composition not verified."
+      ]
+    }
+  },
+  "aliases": {
+    "USD₮": "USDT",
+    "USA₮": "USAT",
+    "USDE": "USDE"
+  }
+}

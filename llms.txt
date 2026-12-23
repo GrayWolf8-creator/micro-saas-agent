@@ -17,6 +17,8 @@ POST /api/pass/day ($1.00) = 24h of every paid data endpoint via X-GW8-Pass (fai
 ## Start here (free)
 - GET /api/brief/teaser — today's regime only (risk-on, mixed, or risk-off status and the bar timestamp). Coin names and the rest of the brief stay on GET /api/brief ($0.02).
 - GET /api/verdict/example — free example of a paid token-safety screen. Not a live lookup. The paid screen is GET /api/verdict/{chain}/{address} ($0.01).
+- GET /api/gatekeeper/example — free static sample (`sample_not_live: true`) of the pre-trade gatekeeper ($0.02): verdict PASS, WARN, or BLOCK. Not a live check.
+- GET /api/genius-act/example — free static sample of the GENIUS Act stablecoin readiness check ($0.01) and table ($0.005). Not a live lookup. Free web checker: /genius-act.
 - GET /api/landmine/example — free static sample of the Crypto Landmine verdict ($0.01) and unlock cliff calendar ($0.005). Not a live lookup.
 - GET /api/sample — delayed BTC-only sample (BTC WaveTrend from the closed 4h bar before the latest, with delayed and asOf). Points at GET /api/brief ($0.02).
 - GET /agents.md — agent guide. GET /llms.txt — this file. GET /openapi.json — OpenAPI. GET /.well-known/x402 — resource fan-out with every paid route. GET /.well-known/agent.json — A2A agent card.
@@ -55,6 +57,9 @@ POST /api/pass/day ($1.00) = 24h of every paid data endpoint via X-GW8-Pass (fai
 | GET /api/truck/fuel-surcharge (?padd=&base=&mpg=) | $0.005 |
 | GET /api/landmine/{symbol} (?chain=&address=&fresh=) | $0.01 |
 | GET /api/landmine/calendar (?days=45) | $0.005 |
+| GET /api/gatekeeper/{symbol} (?chain=&address=&amount=&fresh=) | $0.02 |
+| GET /api/genius-act/stablecoin/{symbol} | $0.01 |
+| GET /api/genius-act/stablecoins | $0.005 |
 | GET /api/verdict/{chain}/{address} | $0.01 |
 
 ### Agent payments
@@ -101,6 +106,7 @@ Pass, weekly and alerts routes are not featured here. They stay live at their ow
 - Receipts are Ed25519-signed. Verify at POST /api/receipt/verify. Public key: GET /.well-known/gw8-receipt-key. POST /api/seller/reputation ($0.01): x402 seller reputation before an agent pays. Body {address} (seller wallet on Base) and/or {endpoint} (x402 https URL; payTo read from its unpaid 402 challenge), optional lookbackDays (1-90, default 90). Reads public USDC transfers on Base (Alchemy Transfers API, keyless Blockscout fallback; newest 1000 transfers, max 90 days). Returns score 0-100, verdict trusted|caution|avoid|unknown, components (distinct organic paying buyers /30, wash share = self-transfers + round-trip payers /25, wallet age /15, top-payer concentration /20, 30-day organic USD volume /10), reasons, flags (self_transfers, round_trips, wash_majority, single_payer_repeating, payto_mismatch) and a reputationReceipt (Ed25519-signed; verify at POST /api/receipt/verify). Only canonical USDC counts (lookalike tokens and < $0.001 dust ignored). Deterministic, stateless, never pays anyone. Invalid bodies get 400 before payment; if the data source is down you are not charged. Heuristic, not a guarantee. MCP tool: check_seller_reputation. Free: GET /api/seller/reputation/status shows whether the data source is reachable (check before paying).
 - GET /api/landmine/{symbol} ($0.01): Crypto Landmine verdict (LANDMINE, WATCH, CLEAR, UNKNOWN) combining primary-source unlock cliffs (>=3% circ in 45d), float/FDV overhang, Kraken/Coinbase/Binance delistings, 180d hacks, and active Snapshot dilution votes. Optional ?chain=&address= adds GoPlus contract risk. Unknown stays UNKNOWN. Free example: GET /api/landmine/example.
 - GET /api/landmine/calendar (?days=45, $0.005): upcoming primary-source >=3% unlock cliffs within 1-365 days.
+- GET /api/gatekeeper/{symbol} (?chain=&address=, $0.02): pre-trade gatekeeper, one safe-to-trade answer. Top-level `verdict` PASS, WARN, or BLOCK, `safe_to_trade`, `risk_score` 0-100, `blocking_reasons`, `warnings`, `data_gaps`, and `checks` for contract_risk, liquidity, rails, and landmine (unlock cliff >=3% in 45d, delistings, hacks, dilution votes). Pass `?chain=&address=` for the contract and liquidity checks; without them the verdict is WARN at best. A missing critical check never yields PASS. Free example: GET /api/gatekeeper/example.
 - POST /api/alerts/subscribe ($0.50): HMAC-signed webhook alerts. Supports WaveTrend green dots (filter outer/inner/all) or Crypto Landmine verdict/cliff flips (filter landmine, optional symbols). Body needs webhookUrl.
 - POST /api/brief/weekly/subscribe ($0.25): 4 Monday webhook briefs.
 - POST /api/pass/day ($1.00): 24h access via X-GW8-Pass (excludes alerts). Fair use 2000/day, 60/min.

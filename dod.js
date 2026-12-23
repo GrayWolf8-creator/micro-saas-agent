@@ -2,7 +2,9 @@
 // Public pages: RSS index + one article per business day. Parsed text only; no invented values.
 const RSS = 'https://www.war.gov/DesktopModules/ArticleCS/RSS.ashx?ContentType=400&Site=945&max=20';
 const HDRS = { 'user-agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/129.0 Safari/537.36', accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8', 'accept-language': 'en-US,en;q=0.9' };
-const get = async url => { const r = await fetch(url, { headers: HDRS, signal: AbortSignal.timeout(20000) }); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.text(); };
+// gov fix Dec 23: 8 s per request instead of 20 s, and a 25 s budget for the whole DoD fetch, so a slow or blocked war.gov fails fast.
+const DOD_TIMEOUT_MS = 8000, DOD_BUDGET_MS = 25000;
+const get = async (url, deadline = Infinity) => { const ms = Math.max(1, Math.min(DOD_TIMEOUT_MS, deadline - Date.now())); const r = await fetch(url, { headers: HDRS, signal: AbortSignal.timeout(ms) }); if (!r.ok) { const e = new Error(`HTTP ${r.status}`); e.status = r.status; throw e; } return r.text(); };
 const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', rsquo: '’', lsquo: '‘', rdquo: '”', ldquo: '“', ndash: '–', mdash: '—' };
 const clean = h => h.replace(/<[^>]+>/g, '').replace(/&(#\d+|[a-z]+);/gi, (m, e) => e[0] === '#' ? String.fromCharCode(+e.slice(1)) : (ENT[e.toLowerCase()] ?? m)).replace(/\s+/g, ' ').trim();
 const CN = /\b[A-Z0-9]{6}-?\d{2}-?[A-Z]-?[A-Z0-9]{4,5}\b/g;
@@ -44,10 +46,21 @@ export function parseArticle(html, annDate, url) {
 }
 
 export async function fetchDod(days = 14, now = Date.now()) {
-  const items = parseRss(await get(RSS)); const cutoff = new Date(now - days * 86400000).toISOString().slice(0, 10);
-  const recent = items.filter(x => x.date && x.date >= cutoff); const rows = [], failed = [];
-  for (const it of recent) { try { rows.push(...parseArticle(await get(it.link), it.date, it.link)); } catch (e) { failed.push(it.link); } }
-  if (recent.length && failed.length === recent.length) throw new Error('all articles blocked/failed');
+  const deadline = Date.now() + DOD_BUDGET_MS;
+  const items = parseRss(await get(RSS, deadline)); const cutoff = new Date(now - days * 86400000).toISOString().slice(0, 10);
+  const recent = items.filter(x => x.date && x.date >= cutoff); const rows = [], failed = []; const errors = [];
+  for (const it of recent) {
+    if (Date.now() >= deadline) { failed.push(it.link); errors.push('budget'); continue; }
+    try { rows.push(...parseArticle(await get(it.link, deadline), it.date, it.link)); }
+    catch (e) {
+      failed.push(it.link); errors.push(e.status ? `HTTP ${e.status}` : (e.name === 'TimeoutError' ? 'timeout' : (e.cause?.code || e.message)));
+      if (e.status === 401 || e.status === 403) { // host refuses article pages: the rest will be refused too, stop now
+        for (const rest of recent.slice(recent.indexOf(it) + 1)) { failed.push(rest.link); errors.push(`HTTP ${e.status}`); }
+        break;
+      }
+    }
+  }
+  if (recent.length && failed.length === recent.length) { const err = new Error('all articles blocked/failed'); err.reason = [...new Set(errors)].join(', '); throw err; }
   return { rows, days: recent.map(x => x.date), failed };
 }
 export const DOD_SOURCES = [RSS, 'https://www.war.gov/News/Contracts/'];

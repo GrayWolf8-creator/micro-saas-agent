@@ -26,11 +26,12 @@ import { getFuelSurcharge, validFuelQuery, FUEL_BLURB, FUEL_TAGS, FUEL_SERVICE_N
 import { VERDICT_PRICE_USD, DEEP_PRICE_USD, RAILS_ROUTE_PRICE_USD, FUEL_SURCHARGE_PRICE_USD, DAILY_BUNDLE_PRICE_USD, usdAtomic } from './prices.js';
 import { polygonPaymentsEnabled, pathAcceptsPolygon, selectPaymentRequirements, paymentNetwork, USDC_POLYGON, POLYGON_FACILITATOR_URL } from './polygon_pay.js';
 import { solanaPaymentsEnabled, pathAcceptsSolana, refreshSolanaFeePayer, cachedSolanaFeePayer, solanaAccept, payeeUsdcAccountExists, SOLANA_PAYTO, SOLANA_NETWORK, SOLANA_FACILITATOR_URL, USDC_SOLANA } from './solana_pay.js';
-import { getGovContracts, validGovFilters, GOV_SECTORS, getGovStatus } from './gov.js';
+import { getGovContracts, validGovFilters, GOV_SECTORS, getGovStatus, startGovPrewarm } from './gov.js';
 import { WEEKLY_PLANS, validateWeekly, createWeekly, cancelWeekly, getWeeklyStatus, weeklyTick } from './weekly.js';
 import { statsMiddleware, getStats, renderStatsHtml, renderStatsMd, recordMcpPaid, normalizeRoute, mountTrafficReport, installStatsFlush } from './stats.js';
 import { salesMiddleware, mountSalesReport, installSalesFlush, recordMcpSale } from './sales.js';
 import { funnel, dayPassNote, receiptHeaders, receiptKeyInfo, replayKey, once, TRUST_LINE, RECEIPT_KEY_PATH, buildReceipt, verifyReceipt, VERIFY_PATH } from './trust.js';
+import { withVerification, verifiedAnswerQuoteExtras } from './verified_answer.js'; // N1 offline prototype
 import { getValueSymbol, getValueBatch, getValueHistory, getValueStatus, parseValueQuery, parseWeeks, findCoin, VALUE_PRICES } from './value.js';
 import { getGrowthOne, getGrowthList, getGrowthHistory, getGrowthStatus, parseGrowthQuery, findGrowth, GROWTH_PRICES } from './growth.js';
 import { isSampleQuery, topQuotedPaid, precheckSample, buildRouteSample, takeSample, requestIp } from './sample.js';
@@ -929,8 +930,8 @@ async function facilitatorPaidCall(req, product, paymentPayload, deliver) {
         return { status: 402, body: { error: "Payment settlement failed", reason: settleData.errorReason || settleRes.status, note: 'no data returned and nothing was created; you can retry' } };
     }
     const payer = payerFrom(paymentPayload, settleData);
-    const body = { status: 'success', accessType: 'X402_FACILITATOR_SETTLED', settlement: settleData, timestamp: new Date().toISOString(), signal: out,
-        receipt: buildReceipt({ endpoint: `${req.method} ${req.path}`, query: req.query, amount: paymentRequirements.amount, network: paymentRequirements.network, tx: settleData.transaction, payer, accessType: 'X402_FACILITATOR_SETTLED' }, out) };
+    const body = withVerification(req, { status: 'success', accessType: 'X402_FACILITATOR_SETTLED', settlement: settleData, timestamp: new Date().toISOString(), signal: out,
+        receipt: buildReceipt({ endpoint: `${req.method} ${req.path}`, query: req.query, amount: paymentRequirements.amount, network: paymentRequirements.network, tx: settleData.transaction, payer, accessType: 'X402_FACILITATOR_SETTLED' }, out) });
     const headers = {
         'PAYMENT-RESPONSE': Buffer.from(JSON.stringify(settleData)).toString('base64'),
         ...receiptHeaders({ route: `${req.method} ${req.path}`, resource: paymentRequirements && requirements.resource.url, amount: paymentRequirements.amount, network: paymentRequirements.network, payTo: paymentRequirements.payTo, tx: settleData.transaction, payer, accessType: 'X402_FACILITATOR_SETTLED' }, body)
@@ -954,8 +955,8 @@ async function handleX402Agent(req, res, product = null) {
         try { out = await deliver(); } catch (e) { out = { error: 'upstream data unavailable, retry shortly' }; }
         if (!out || out.error) { await refundPass(p); const status = out && Number(out.http) >= 400 && Number(out.http) < 500 ? Number(out.http) : 503; return res.status(status).json({ error: (out && out.error) || 'upstream data unavailable, retry shortly', note: 'pass call not counted', ...(out && out.sourceStatus ? { sourceStatus: out.sourceStatus } : {}) }); }
         res.locals.gw8Access = 'daypass';
-        return res.set('X-GW8-Pass-Remaining', String(p.remaining)).json({ status: 'success', accessType: 'DAY_PASS', pass: { remaining: p.remaining, expiresAt: p.expiresAt }, timestamp: new Date().toISOString(), signal: out,
-            receipt: buildReceipt({ endpoint: `${req.method} ${req.path}`, query: req.query, amount: null, tx: null, accessType: 'DAY_PASS' }, out) });
+        return res.set('X-GW8-Pass-Remaining', String(p.remaining)).json(withVerification(req, { status: 'success', accessType: 'DAY_PASS', pass: { remaining: p.remaining, expiresAt: p.expiresAt }, timestamp: new Date().toISOString(), signal: out,
+            receipt: buildReceipt({ endpoint: `${req.method} ${req.path}`, query: req.query, amount: null, tx: null, accessType: 'DAY_PASS' }, out) }));
     }
 
     // PRIMARY PATH: x402 v2 EIP-3009 Signature Verification via CDP Facilitator
@@ -1018,7 +1019,7 @@ async function handleX402Agent(req, res, product = null) {
         .set('X-402-Amount-USDC', product ? String(Number(product.amount) / 1e6) : '0.02')
         .set('X-402-Chain', 'eip155:8453')
         .set(f.headers)
-        .json({ dayPass: f.body.dayPass, ...challenge, ...(product && product.freeExample ? { freeExample: product.freeExample } : {}), ...(product && product.seeAlso ? { seeAlso: product.seeAlso } : {}), gw8: f.body });
+        .json({ dayPass: f.body.dayPass, ...challenge, ...(product && product.freeExample ? { freeExample: product.freeExample } : {}), ...(product && product.seeAlso ? { seeAlso: product.seeAlso } : {}), gw8: verifiedAnswerQuoteExtras(req.method, req.path) ? { ...f.body, ...verifiedAnswerQuoteExtras(req.method, req.path) } : f.body });
 }
 
 // Free public track record (backtest + live log)
@@ -1436,7 +1437,7 @@ app.get('/api/rails', (req, res) => {
         tags: ["payments", "rails", "base", "xrpl", "x402"],
         inputProps: { amount: { type: "number", description: "USD amount used to compare payment-rail fees and speed. Default 100.", example: 100 } },
         outputSchema: RAILS_OUTPUT_SCHEMA,
-        example: { amountUsd: 100, recommended: { rail: "xrpl-rlusd-xrp", fastest: "base-usdc" }, rails: [{ rail: "base-usdc", status: "live", feeUsd: 0.00095, feePct: 0.00095, settlement: "~2s" }, { rail: "xrpl-rlusd-xrp", status: "live", feeUsd: 0.000025, feePct: 0.000025, settlement: "~3-5s" }, { rail: "card", status: "static-estimate", feeUsd: 3.2, feePct: 3.2, settlement: "~1-3 business days" }] },
+        example: { asOf: new Date().toISOString(), amountUsd: 100, recommended: { rail: "xrpl-rlusd-xrp", why: "lowest estimated fee ($0.000025) for $100", fastest: "base-usdc" }, rails: [{ rail: "base-usdc", status: "live", feeUsd: 0.00095, feePct: 0.00095, settlement: "~2s", source: "https://mainnet.base.org eth_gasPrice x ~65000 gas (USDC transfer) x Kraken ETH/USD", protocols: [{ name: "x402", status: "documented", source: "https://docs.stripe.com/payments/machine (x402 on Base USDC); this API settles x402 on Base" }] }, { rail: "xrpl-rlusd-xrp", status: "live", feeUsd: 0.000025, feePct: 0.000025, settlement: "~3-5s", source: "https://xrplcluster.com fee (open_ledger_fee) x Kraken XRP/USD", protocols: [{ name: "x402", status: "unverified" }] }, { rail: "card", status: "static-estimate", feeUsd: 3.2, feePct: 3.2, settlement: "~1-3 business days", source: "static published reference rate (typical US online card pricing, e.g. Stripe standard 2.9% + $0.30); not live", protocols: [{ name: "card networks (Visa, Mastercard)", status: "documented", source: "https://stripe.com/pricing" }] }], sourceStatus: { baseRpc: "ok", xrplFee: "ok", krakenTicker: "ok", tempoRpc: "ok", arcRpc: "ok" }, notes: ["Fee estimates for one transfer; excludes on/off-ramp, exchange withdrawal and FX costs."], disclaimer: "signal only, not financial advice" },
         deliver: () => getRails(v.amount).catch(() => ({ error: 'upstream data unavailable, retry shortly' }))
     });
 });
@@ -1680,6 +1681,8 @@ initMcpPayments({ facilitatorUrl: CDP_FACILITATOR_URL, payTo: VAULT_ADDRESS, ass
     .catch(() => console.log('[mcp-pay] mode: pointer (init error)'));
 // Background only. Listen is not waiting on this build. NODE_ENV=test and BRIEF_PREWARM=off skip it.
 startBriefPrewarm();
+// gov fix Dec 23: background warm of the gov-contract cache (skipped when NODE_ENV=test or GOV_PREWARM=off).
+startGovPrewarm();
 app.listen(PORT, () => {
     console.log(`GW8 Capital x402 v2 Gateway online on port ${PORT}`);
 });

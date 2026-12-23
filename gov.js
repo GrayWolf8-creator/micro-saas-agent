@@ -83,6 +83,15 @@ function totals(awards) {
 }
 async function getAll() {
   if (cache && Date.now() - cache.t < TTL) return { ...cache.data, cached: true };
+  // gov fix Dec 23: once a copy exists, an expired cache is served at once (stale: true) and refreshed in the background,
+  // so no request waits on the upstream refresh (USAspending chunks are queried one at a time and can take 20-30 s).
+  if (cache) { refresh().catch(() => {}); return { ...cache.data, cached: true, stale: true }; }
+  return refresh();
+}
+const STATUS_COLD_WAIT_MS = 5000;
+let lastDodGood = null; // last successful DoD announcements result, kept in memory only
+const DOD_LAST_GOOD_MAX_MS = 4 * 86400000;
+function refresh() {
   if (inflight) return inflight;
   inflight = (async () => {
     const end = new Date(), start = new Date(Date.now() - DAYS * 86400000), d = x => x.toISOString().slice(0, 10);
@@ -90,12 +99,27 @@ async function getAll() {
     if (u.status === 'rejected' && k.status === 'rejected') { if (cache) return { ...cache.data, cached: true, stale: true }; return { error: 'upstream data unavailable, retry shortly' }; }
     const base = u.status === 'fulfilled' ? buildGov(u.value.rows, d(start), d(end), Date.now(), u.value.failed) : { asOf: new Date().toISOString(), window: { start: d(start), end: d(end), days: DAYS }, partial: true, unqueriedNames: [], awards: [] };
     for (const a of base.awards) a.source = 'usaspending';
-    const dod = k.status === 'fulfilled' ? k.value : { rows: [], days: [], failed: [] };
+    let dod, dodStatus, dodExtra = {};
+    if (k.status === 'fulfilled') {
+      dod = k.value; dodStatus = dod.failed.length ? 'partial' : 'ok';
+      if (!dod.failed.length) lastDodGood = { t: Date.now(), value: dod };
+    } else {
+      const reason = k.reason?.reason || k.reason?.message || 'error';
+      dodExtra = { dodUnavailableReason: reason };
+      // Use the last good copy only if it is recent and still has announcements inside the 14-day window. Never invented.
+      const cutoff = d(start);
+      const keep = lastDodGood && Date.now() - lastDodGood.t < DOD_LAST_GOOD_MAX_MS ? lastDodGood.value.rows.filter(r => r.annDate && r.annDate >= cutoff) : [];
+      if (keep.length) {
+        dod = { rows: keep, days: [...new Set(keep.map(r => r.annDate))].sort().reverse(), failed: [] };
+        dodStatus = 'cached'; dodExtra.dodCachedFrom = new Date(lastDodGood.t).toISOString();
+      } else { dod = { rows: [], days: [], failed: [] }; dodStatus = 'unavailable'; }
+    }
     const m = mergeDod(base, dod);
     const data = { ...base, awards: m.awards, count: m.awards.length, byCompany: totals(m.awards), otherLargeDodAwards: m.otherDod.slice(0, 10),
-      sourceStatus: { usaspending: u.status === 'fulfilled' ? (u.value.failed.length ? 'partial' : 'ok') : 'unavailable', dodAnnouncements: k.status === 'fulfilled' ? (dod.failed.length ? 'partial' : 'ok') : 'unavailable' },
-      dodAnnouncementDays: dod.days, dodAwardsParsed: dod.rows.length };
-    cache = { t: Date.now(), data }; return data;
+      sourceStatus: { usaspending: u.status === 'fulfilled' ? (u.value.failed.length ? 'partial' : 'ok') : 'unavailable', dodAnnouncements: dodStatus },
+      dodAnnouncementDays: dod.days, dodAwardsParsed: dod.rows.length, ...dodExtra };
+    if (u.status === 'fulfilled') cache = { t: Date.now(), data }; else if (cache) return { ...cache.data, cached: true, stale: true };
+    return data;
   })().finally(() => { inflight = null; });
   return inflight;
 }
@@ -116,7 +140,8 @@ export async function getGovContracts(f = {}) {
     coverage: { sectors: GOV_SECTORS, companies: GOV_COMPANIES.map(c => ({ match: c[0], ticker: c[1], sector: c[2] })) },
     sources: [API + ' (contract award types A-D, transactions by action_date)', 'https://www.usaspending.gov', ...DOD_SOURCES],
     notes: [
-      ...(all.sourceStatus?.dodAnnouncements === 'unavailable' ? ['DoD daily contract announcements (war.gov) are currently unavailable from our host (blocked); DoD awards in this response come only from USAspending, which publishes them with a ~90-day lag. This source is retried on every cache refresh and recovers automatically if unblocked.'] : []),
+      ...(all.sourceStatus?.dodAnnouncements === 'unavailable' ? [`DoD daily contract announcements (war.gov) are currently unavailable from our host${all.dodUnavailableReason ? ` (${all.dodUnavailableReason})` : ' (blocked)'}; DoD awards in this response come only from USAspending, which publishes them with a ~90-day lag. This source is retried on every cache refresh and recovers automatically if unblocked.`] : []),
+      ...(all.sourceStatus?.dodAnnouncements === 'cached' ? [`DoD daily contract announcements (war.gov) could not be fetched on the latest refresh${all.dodUnavailableReason ? ` (${all.dodUnavailableReason})` : ''}; source=dod-announcement rows come from the last successful fetch at ${all.dodCachedFrom}, limited to announcements inside the 14-day window.`] : []),
       'source=dod-announcement rows are parsed from the Department of War daily contract announcements (awards >= $7.5M, posted ~5pm ET on business days). amountUsd there is the announced value (amountType: ceiling / modification / announced value), often a contract ceiling, not money obligated today; read the description for obligated funds.',
       'DoD rows are matched to tickers by company name in the award paragraph; for multiple-awardee contracts the ceiling is shared, not per company. otherLargeDodAwards lists the biggest unmapped DoD awards (ticker null). A USAspending row with the same contract number is folded into the DoD row (usaspendingLink).',
       'Each USAspending row is one positive-obligation contract action (new award or modification) as published on USAspending; $0 admin mods and de-obligations are excluded.',
@@ -130,11 +155,35 @@ export async function getGovContracts(f = {}) {
 // a cold cache triggers at most one shared upstream fetch per 60 s.
 let lastStatusFetch = 0;
 export async function getGovStatus() {
-  const fresh = cache && Date.now() - cache.t < TTL;
-  if (!fresh && !inflight && Date.now() - lastStatusFetch < 60000) {
-    if (!cache) return { status: 'warming', retryAfterSec: Math.ceil((60000 - (Date.now() - lastStatusFetch)) / 1000) };
-  } else if (!fresh) lastStatusFetch = Date.now();
-  const all = fresh || inflight || Date.now() - lastStatusFetch < 1000 ? await getAll() : { ...cache.data, cached: true, stale: true };
-  if (all.error) return { status: 'unavailable', sourceStatus: { usaspending: 'unavailable', dodAnnouncements: 'unavailable' } };
-  return { status: 'ok', asOf: all.asOf, cached: !!all.cached, stale: !!all.stale, sourceStatus: all.sourceStatus, dodAnnouncementDays: all.dodAnnouncementDays, dodAwardsParsed: all.dodAwardsParsed, count: all.count };
+  const view = all => {
+    if (all.error) return { status: 'unavailable', sourceStatus: { usaspending: 'unavailable', dodAnnouncements: 'unavailable' } };
+    const out = { status: 'ok', asOf: all.asOf, cached: !!all.cached, stale: !!all.stale, sourceStatus: all.sourceStatus, dodAnnouncementDays: all.dodAnnouncementDays, dodAwardsParsed: all.dodAwardsParsed, count: all.count };
+    if (all.dodUnavailableReason) out.dodUnavailableReason = all.dodUnavailableReason;
+    if (all.dodCachedFrom) out.dodCachedFrom = all.dodCachedFrom;
+    if (all.sourceStatus?.dodAnnouncements === 'unavailable') out.dodNote = `DoD daily announcements (war.gov) unavailable${all.dodUnavailableReason ? `: ${all.dodUnavailableReason}` : ''}. DoD awards come only from USAspending (~90-day lag).`;
+    return out;
+  };
+  if (cache) return view(await getAll()); // fresh copy, or expired copy served at once while it refreshes
+  if (inflight) { // cold and a fetch is already running: wait at most 5 s
+    const q = inflight;
+    const all = await Promise.race([q.catch(() => ({ error: 'upstream data unavailable, retry shortly' })), new Promise(r => { const t = setTimeout(() => r(null), STATUS_COLD_WAIT_MS); t.unref?.(); })]);
+    return all ? view(all) : { status: 'warming', retryAfterSec: 15 };
+  }
+  if (Date.now() - lastStatusFetch < 60000) return { status: 'warming', retryAfterSec: Math.ceil((60000 - (Date.now() - lastStatusFetch)) / 1000) };
+  lastStatusFetch = Date.now();
+  // Cold cache: wait at most 5 s, then answer "warming" while the shared fetch keeps running.
+  const p = refresh(); p.catch(() => {});
+  const all = await Promise.race([p.catch(() => ({ error: 'upstream data unavailable, retry shortly' })), new Promise(r => { const t = setTimeout(() => r(null), STATUS_COLD_WAIT_MS); t.unref?.(); })]);
+  if (!all) return { status: 'warming', retryAfterSec: 15 };
+  return view(all);
+}
+
+// gov fix Dec 23: warm the cache in the background at boot and every 25 min, so the first caller after boot or expiry
+// does not pay the cold upstream wait. Skipped when NODE_ENV=test or GOV_PREWARM=off.
+export function startGovPrewarm(env = process.env) {
+  if (env && (env.NODE_ENV === 'test' || String(env.GOV_PREWARM || '').trim().toLowerCase() === 'off')) return false;
+  const run = () => { refresh().catch(() => {}); };
+  const t0 = setTimeout(run, 2000); t0.unref?.();
+  const iv = setInterval(run, 25 * 60 * 1000); iv.unref?.();
+  return true;
 }

@@ -87,9 +87,30 @@ function capDescriptions(node) {
     for (const v of Object.values(node)) capDescriptions(v);
 }
 
-function keepOneItem(v) {
-    if (Array.isArray(v)) { if (v.length > 1) v.length = 1; v.forEach(keepOneItem); return; }
-    if (v && typeof v === 'object') for (const x of Object.values(v)) keepOneItem(x);
+function keepOneItem(v, pick) {
+    if (Array.isArray(v)) {
+        if (pick && v === pick.array) {
+            // GET /api/rails only: keep the recommended rail instead of the first one.
+            const i = v.findIndex(r => r && typeof r === 'object' && r.rail === pick.rail);
+            if (i > 0) v.splice(0, v.length, v[i]);
+            else if (v.length > 1) v.length = 1;
+        } else if (v.length > 1) v.length = 1;
+        v.forEach(x => keepOneItem(x, pick)); return;
+    }
+    if (v && typeof v === 'object') for (const x of Object.values(v)) keepOneItem(x, pick);
+}
+
+// v3: only for GET /api/rails, identified by resource.url path exactly "/api/rails".
+// Returns the example's rails array and recommended.rail, or null (then the trim is unchanged).
+function railsPick(copy, bz) {
+    const url = copy.resource && copy.resource.url;
+    if (typeof url !== 'string') return null;
+    let path;
+    try { path = new URL(url).pathname; } catch { return null; }
+    if (path !== '/api/rails') return null;
+    const ex = bz.info && bz.info.output && bz.info.output.example;
+    if (!ex || typeof ex !== 'object' || !Array.isArray(ex.rails) || !ex.recommended || typeof ex.recommended.rail !== 'string') return null;
+    return { array: ex.rails, rail: ex.recommended.rail };
 }
 
 export function trimBazaarP10(challenge) {
@@ -105,6 +126,6 @@ export function trimBazaarP10(challenge) {
     if (out && out.properties && out.properties.example) collapsePayload(out.properties.example);
     if (sch.properties.input) dropExampleKeywords(sch.properties.input);
     capDescriptions(sch);
-    if (bz.info) keepOneItem(bz.info);
+    if (bz.info) keepOneItem(bz.info, railsPick(copy, bz));
     return copy;
 }

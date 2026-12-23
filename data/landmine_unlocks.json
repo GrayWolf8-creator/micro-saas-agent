@@ -1,0 +1,319 @@
+{
+  "schema_version": 1,
+  "curated_by": "GW8 Capital (primary-source research only; no scraped third-party unlock APIs)",
+  "updated_at": "2026-12-23",
+  "policy": "Only primary-source verified unlock dates/schedules or verified no-cliff disclosures are included. Uncovered symbols return UNKNOWN, never CLEAR.",
+  "assets": {
+    "HBAR": {
+      "symbol": "HBAR",
+      "protocol": "Hedera",
+      "protocol_aliases": [
+        "Hedera",
+        "Hedera Hashgraph"
+      ],
+      "snapshot_spaces": [],
+      "status": "scheduled",
+      "checked_at": "2026-11-29",
+      "source_url": "https://www.hederacouncil.org/treasury",
+      "source_grade": "primary",
+      "none_until": null,
+      "supply": {
+        "circulating_supply": 43853019000,
+        "max_supply": 50000000000,
+        "supply_source_grade": "primary",
+        "supply_source_url": "https://www.hederacouncil.org/treasury",
+        "supply_note": "Q3-end released supply 43,853,019k HBAR; Q4-end forecast 47,870,783k HBAR; 50B fixed total supply per Hedera Council Treasury report."
+      },
+      "events": [
+        {
+          "date": "2026-12-31",
+          "date_precision": "end of Q4 2026 release window; exact transfer dates not published",
+          "type": "cliff",
+          "amount_tokens": 3543000000,
+          "pct_circ": 9.16,
+          "source_url": "https://www.hederacouncil.org/treasury",
+          "source_grade": "primary",
+          "amount_source_grade": "primary-derived",
+          "note": "Hedera Council Treasury report (Nov 6, 2026): Q4 2026 Actl/Fcst release 4,017,764k HBAR (9.16% of Q3-end 43,853,019k released supply); ~3.54B estimated remaining in Q4 window."
+        }
+      ]
+    },
+    "ONDO": {
+      "symbol": "ONDO",
+      "protocol": "Ondo Finance",
+      "protocol_aliases": [
+        "Ondo",
+        "Ondo Finance"
+      ],
+      "snapshot_spaces": [
+        "ondofinance.eth"
+      ],
+      "status": "scheduled",
+      "checked_at": "2026-11-29",
+      "source_url": "https://forum.fluxfinance.com/t/fip-08-release-of-the-ondo-token-lock-up/563",
+      "source_grade": "primary",
+      "none_until": null,
+      "supply": {
+        "circulating_supply": 4870000000,
+        "max_supply": 10000000000,
+        "supply_source_grade": "secondary-unverified",
+        "supply_source_url": "https://forum.fluxfinance.com/t/fip-08-release-of-the-ondo-token-lock-up/563",
+        "supply_note": "10B fixed supply per Ondo docs; 4.87B circulating figure from curated research note."
+      },
+      "events": [
+        {
+          "date": "2027-01-18",
+          "date_precision": "exact (36-month tranche from Jan 18, 2024 launch)",
+          "type": "cliff",
+          "amount_tokens": 1940000000,
+          "pct_circ": 39.8,
+          "source_url": "https://forum.fluxfinance.com/t/fip-08-release-of-the-ondo-token-lock-up/563",
+          "source_grade": "primary",
+          "amount_source_grade": "secondary-unverified",
+          "note": "FIP-08 (Ondo Foundation): 36-month lock-up tranche unlocks 2027-01-18. Tranche size 1.94B (~39.8% of 4.87B circulating) is secondary-unverified (primary shows charts only)."
+        }
+      ]
+    },
+    "ALLO": {
+      "symbol": "ALLO",
+      "protocol": "Allora",
+      "protocol_aliases": [
+        "Allora",
+        "Allora Network"
+      ],
+      "snapshot_spaces": [],
+      "status": "scheduled",
+      "checked_at": "2026-11-29",
+      "source_url": "https://www.allora.network/blog/allo-team-and-investor-unlock-delayed-six-months-to-2027",
+      "source_grade": "primary",
+      "none_until": null,
+      "supply": {
+        "circulating_supply": null,
+        "max_supply": null,
+        "supply_source_grade": null,
+        "supply_note": "Circulating float disputed between chain mint module and blog lock announcement; kept null."
+      },
+      "events": [
+        {
+          "date": "2027-05-11",
+          "date_precision": "exact",
+          "type": "cliff",
+          "amount_tokens": 242750000,
+          "pct_circ": null,
+          "source_url": "https://www.allora.network/blog/allo-team-and-investor-unlock-delayed-six-months-to-2027",
+          "source_grade": "primary",
+          "amount_source_grade": "primary",
+          "note": "Allora official blog (Nov 10, 2026): team+backer cliff delayed 6 months to 2027-05-11; 50% of 485.5M (242.75M) unlocks then, rest linear 18 months to Nov 2028."
+        }
+      ]
+    },
+    "PYTH": {
+      "symbol": "PYTH",
+      "protocol": "Pyth Network",
+      "protocol_aliases": [
+        "Pyth",
+        "Pyth Network"
+      ],
+      "snapshot_spaces": [],
+      "status": "scheduled",
+      "checked_at": "2026-11-29",
+      "source_url": "https://docs.pyth.network/pyth-token/pyth-distribution",
+      "source_grade": "primary",
+      "none_until": null,
+      "supply": {
+        "circulating_supply": 7870000000,
+        "max_supply": 10000000000,
+        "supply_source_grade": "primary-derived",
+        "supply_source_url": "https://docs.pyth.network/pyth-token/pyth-distribution",
+        "supply_note": "10B total supply per Pyth docs; 7.87B circulating / 2.125B final tranche."
+      },
+      "events": [
+        {
+          "date": "2027-05-20",
+          "date_precision": "month primary (May 2027), day 20 secondary",
+          "type": "cliff",
+          "amount_tokens": 2125000000,
+          "pct_circ": 27,
+          "source_url": "https://docs.pyth.network/pyth-token/pyth-distribution",
+          "source_grade": "primary",
+          "amount_source_grade": "secondary-unverified",
+          "note": "Pyth docs: 42-month final scheduled tranche in May 2027 (2.125B / 7.87B circulating = 27.0%)."
+        }
+      ]
+    },
+    "WLFI": {
+      "symbol": "WLFI",
+      "protocol": "World Liberty Financial",
+      "protocol_aliases": [
+        "World Liberty Financial",
+        "WLFI"
+      ],
+      "snapshot_spaces": [
+        "worldlibertyfinancial.com"
+      ],
+      "status": "scheduled",
+      "checked_at": "2026-11-29",
+      "source_url": "https://docs.worldlibertyfinancial.com/wlfi-token/unlock-wlfi",
+      "source_grade": "primary",
+      "none_until": null,
+      "supply": {
+        "circulating_supply": null,
+        "max_supply": null,
+        "supply_source_grade": null,
+        "supply_note": "Opt-in lock structure; exact circulating/unlocked amounts not fixed."
+      },
+      "events": [
+        {
+          "date": "2028-05-06",
+          "date_precision": "approx (2 years after May 6, 2026 proposal)",
+          "type": "cliff",
+          "amount_tokens": null,
+          "pct_circ": null,
+          "source_url": "https://docs.worldlibertyfinancial.com/wlfi-token/unlock-wlfi",
+          "source_grade": "primary",
+          "amount_source_grade": null,
+          "note": "WLFI docs: 2-year cliff then linear release; opt-in so exact amount at cliff is unknown. Nothing scheduled before ~May 2028."
+        }
+      ]
+    },
+    "APT": {
+      "symbol": "APT",
+      "protocol": "Aptos",
+      "protocol_aliases": [
+        "Aptos",
+        "Aptos Network"
+      ],
+      "snapshot_spaces": [],
+      "status": "no_cliff",
+      "verified_no_cliff": true,
+      "checked_at": "2026-12-12",
+      "source_url": "https://aptosnetwork.com/currents/aptos-tokenomics-overview",
+      "source_grade": "primary",
+      "none_until": "2027-06-30",
+      "supply": {
+        "circulating_supply": null,
+        "max_supply": null,
+        "supply_source_grade": null,
+        "supply_note": "Uncapped staking emission; investor/core-contributor vesting concluded Oct 2026 per AIP-140."
+      },
+      "events": [],
+      "note": "Aptos Foundation overview + AIP-140 (primary): investor/core-contributor vesting concluded Oct 2026; routine community+foundation monthly 1/120 (~0.51% circ) below 1%."
+    },
+    "ZBCN": {
+      "symbol": "ZBCN",
+      "protocol": "Zebec Network",
+      "protocol_aliases": [
+        "Zebec",
+        "Zebec Network"
+      ],
+      "snapshot_spaces": [],
+      "status": "no_cliff",
+      "verified_no_cliff": true,
+      "checked_at": "2026-11-29",
+      "source_url": "https://docs.zebec.io/zebec-protocol/tokenomics",
+      "source_grade": "primary",
+      "none_until": null,
+      "supply": {
+        "circulating_supply": null,
+        "max_supply": null,
+        "supply_source_grade": null,
+        "supply_note": "Final token unlock concluded March 2026 per Zebec docs."
+      },
+      "events": [],
+      "note": "Zebec docs (primary): final token unlock March 2026; no new supply scheduled."
+    },
+    "CC": {
+      "symbol": "CC",
+      "protocol": "Canton",
+      "protocol_aliases": [
+        "Canton",
+        "Canton Network"
+      ],
+      "snapshot_spaces": [],
+      "status": "no_cliff",
+      "verified_no_cliff": true,
+      "checked_at": "2026-11-29",
+      "source_url": "https://docs.canton.network/overview/reference/canton-coin-tokenomics",
+      "source_grade": "primary",
+      "none_until": "2026-12-31",
+      "supply": {
+        "circulating_supply": null,
+        "max_supply": null,
+        "supply_source_grade": null,
+        "supply_note": "Dynamic burn-mint equilibrium; no fixed max supply or pre-mine vesting."
+      },
+      "events": [],
+      "note": "Canton docs (primary): continuous mint/burn equilibrium, no pre-mine or vesting cliffs."
+    },
+    "FLR": {
+      "symbol": "FLR",
+      "protocol": "Flare",
+      "protocol_aliases": [
+        "Flare",
+        "Flare Network"
+      ],
+      "snapshot_spaces": [],
+      "status": "no_cliff",
+      "verified_no_cliff": true,
+      "checked_at": "2026-11-29",
+      "source_url": "https://dev.flare.network/support/flr",
+      "source_grade": "primary",
+      "none_until": null,
+      "supply": {
+        "circulating_supply": null,
+        "max_supply": null,
+        "supply_source_grade": null,
+        "supply_note": "FIP.16 caps inflation at 3%/yr (3B FLR/yr); FlareDrops ended Jan 30, 2026."
+      },
+      "events": [],
+      "note": "Flare dev hub (primary): FlareDrops ended Jan 30, 2026; FIP.16 continuous ~0.1%/14d cap, no discrete cliff."
+    },
+    "XLM": {
+      "symbol": "XLM",
+      "protocol": "Stellar",
+      "protocol_aliases": [
+        "Stellar",
+        "Stellar Development Foundation"
+      ],
+      "snapshot_spaces": [],
+      "status": "no_cliff",
+      "verified_no_cliff": true,
+      "checked_at": "2026-11-29",
+      "source_url": "https://stellar.org/foundation/mandate/2019",
+      "source_grade": "primary",
+      "none_until": "2026-12-31",
+      "supply": {
+        "circulating_supply": null,
+        "max_supply": null,
+        "supply_source_grade": null,
+        "supply_note": "2019 Direct Development escrow complete; SDF holds 14.45B XLM for discretionary mandate spend (not a fixed cliff)."
+      },
+      "events": [],
+      "note": "SDF Mandate (primary, updated Nov 27, 2026): 2019 escrow complete; network inflation ended Oct 2019."
+    },
+    "UNI": {
+      "symbol": "UNI",
+      "protocol": "Uniswap",
+      "protocol_aliases": [
+        "Uniswap"
+      ],
+      "snapshot_spaces": [
+        "uniswapgovernance.eth"
+      ],
+      "status": "no_cliff",
+      "verified_no_cliff": true,
+      "checked_at": "2026-11-29",
+      "source_url": "https://developers.uniswap.org/docs/ecosystem/governance/uni",
+      "source_grade": "primary",
+      "none_until": "2026-12-31",
+      "supply": {
+        "circulating_supply": null,
+        "max_supply": null,
+        "supply_source_grade": null,
+        "supply_note": "Genesis team/investor/advisor/treasury vesting concluded Sep 2025 per Uniswap docs."
+      },
+      "events": [],
+      "note": "Uniswap docs (primary): genesis vesting concluded Sep 2025. UNIfication Proposal #93 Labs budget (~5M UNI/quarter) is ~0.5% of supply, below 1% cliff threshold."
+    }
+  }
+}

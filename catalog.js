@@ -11,6 +11,8 @@ export const CATEGORIES = [
     [/^\/api\/token-brief\//, 'Token brief: token safety plus price, trade check'],
     [/^\/api\/signals\//, 'Crypto bottom watch: research data, not financial advice'],
     [/^\/api\/(verdict|honeypot)\//, 'Token safety verdict: rug check, token security, honeypot'],
+    [/^\/api\/landmine\/calendar/, 'Unlock cliff calendar: primary-source >=3% token unlocks'],
+    [/^\/api\/landmine\//, 'Crypto landmine verdict: unlock cliffs, delistings, hacks, dilution'],
     [/^\/api\/rails\/route/, 'Which rail: x402 facilitator pick'],
     [/^\/api\/truck\//, 'Truck fuel: EIA diesel surcharge'],
     [/^\/api\/rails/, 'Payment rails: fee + speed comparison'],

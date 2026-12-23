@@ -71,10 +71,13 @@ const EXACT = new Set([
     '/api/receipt/verify',
     '/api/brief/weekly/subscribe',
     '/api/signals/crypto-bottom',
+    '/api/landmine/example',
+    '/api/landmine/calendar',
 ]);
 
 const PARAM = [
     [/^\/api\/coin\/[^/]+$/i, '/api/coin/:symbol'],
+    [/^\/api\/landmine\/[^/]+$/i, '/api/landmine/:symbol'],
     [/^\/api\/verdict-deep\/[^/]+\/[^/]+$/i, '/api/verdict-deep/:chain/:address'],
     [/^\/api\/honeypot-deep\/[^/]+\/[^/]+$/i, '/api/honeypot-deep/:chain/:address'],
     [/^\/api\/token-brief\/[^/]+\/[^/]+$/i, '/api/token-brief/:chain/:address'],
@@ -103,6 +106,8 @@ const PAID_PATHS = new Set([
     '/api/honeypot-deep/:chain/:address',
     '/api/token-brief/:chain/:address',
     '/api/signals/crypto-bottom',
+    '/api/landmine/calendar',
+    '/api/landmine/:symbol',
     '/api/flows/:symbol',
     '/api/brief',
     '/api/daily',

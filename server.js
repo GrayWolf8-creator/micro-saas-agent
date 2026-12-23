@@ -8,7 +8,14 @@ import jwt from 'jsonwebtoken';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
-import { ALERT_PLAN, validateSubscribe, createSubscription, getStatus, onRefresh, persistenceMode, cancelSubscription } from './alerts.js';
+import { ALERT_PLAN, validateSubscribe, createSubscription, getStatus, onRefresh, onLandmineRefresh, persistenceMode, cancelSubscription } from './alerts.js';
+import {
+    evaluateLandmine, getLandmineCalendar, validLandmineSymbol, validCalendarDays, landmineExampleBody,
+    LANDMINE_PRICE_USD, LANDMINE_CALENDAR_PRICE_USD, LANDMINE_SERVICE_NAME, LANDMINE_CALENDAR_SERVICE_NAME,
+    LANDMINE_TAGS, LANDMINE_CALENDAR_TAGS, LANDMINE_BLURB, LANDMINE_CALENDAR_BLURB,
+    LANDMINE_PATH_SCHEMA, LANDMINE_OUTPUT_SCHEMA, LANDMINE_CALENDAR_OUTPUT_SCHEMA,
+    LANDMINE_EXAMPLE_SIGNAL, LANDMINE_CALENDAR_EXAMPLE_SIGNAL, LANDMINE_VERDICTS
+} from './lib/landmine.js';
 import { onWaveTrendRefresh, getWaveTrend } from './Signal.js';
 import { safeSignal, buildSample, getCoin, getDots, getHistory, getRegime, COINS } from './Signal.js';
 import { initMcpPayments, paidWrapper, mcpPayMode } from './mcp_pay.js';
@@ -359,7 +366,9 @@ app.get('/', (req, res) => {
                     { path: "/api/rs", priceUsd: "0.02" },
                     { path: "/api/rails", priceUsd: "0.002" },
                     { path: "/api/rails/route", priceUsd: RAILS_ROUTE_PRICE_USD, note: "which x402 facilitator and which rail for a payment of this size" },
-                    { path: "/api/truck/fuel-surcharge", priceUsd: FUEL_SURCHARGE_PRICE_USD, note: "EIA weekly diesel per-mile surcharge. Source: U.S. EIA" }
+                    { path: "/api/truck/fuel-surcharge", priceUsd: FUEL_SURCHARGE_PRICE_USD, note: "EIA weekly diesel per-mile surcharge. Source: U.S. EIA" },
+                    { path: "/api/landmine/{symbol}", priceUsd: LANDMINE_PRICE_USD, note: "crypto landmine verdict (LANDMINE/WATCH/CLEAR/UNKNOWN): unlock cliffs, float, delistings, 180d hacks, dilution votes. Free example: /api/landmine/example" },
+                    { path: "/api/landmine/calendar", priceUsd: LANDMINE_CALENDAR_PRICE_USD, note: "upcoming >=3% primary-source unlock cliffs (?days=45). Free example: /api/landmine/example" }
                 ]
             },
             agentPayments: {
@@ -414,6 +423,8 @@ function discoveryFanout() {
         tokenSafety: { method: 'GET', path: '/api/verdict/{chain}/{address}', priceUsd: VERDICT_PRICE_USD, verdicts: ['CLEAR', 'CAUTION', 'AVOID', 'UNKNOWN'], searches: ['honeypot', 'honeypot check', 'rug pull', 'token safety', 'token security', 'scam token', 'contract risk', 'rug check'], chains: Object.keys(VERDICT_CHAINS), example: 'GET /api/verdict/base/0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913?fresh=0', alias: { method: 'GET', path: '/api/honeypot/{chain}/{address}', priceUsd: VERDICT_PRICE_USD, example: 'GET /api/honeypot/base/0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913?fresh=0' } },
         deepToken: { method: 'GET', path: '/api/verdict-deep/{chain}/{address}', priceUsd: DEEP_PRICE_USD, verdicts: ['CLEAR', 'CAUTION', 'AVOID', 'UNKNOWN'], searches: ['deep honeypot check', 'rug pull', 'token safety', 'holder concentration', 'liquidity lock', 'scam token'], example: 'GET /api/verdict-deep/base/0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913?fresh=0', alias: { method: 'GET', path: '/api/honeypot-deep/{chain}/{address}', priceUsd: DEEP_PRICE_USD, example: 'GET /api/honeypot-deep/base/0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913?fresh=0' } },
         tokenBrief: { method: 'GET', path: '/api/token-brief/{chain}/{address}', priceUsd: '0.02', searches: ['token safety plus price', 'token brief', 'trade check'], example: 'GET /api/token-brief/base/0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913?fresh=0' },
+        landmine: { method: 'GET', path: '/api/landmine/{symbol}', priceUsd: LANDMINE_PRICE_USD, verdicts: LANDMINE_VERDICTS, freeExample: '/api/landmine/example', searches: ['token unlocks', 'crypto landmine', 'delisting check', 'unlock cliff', 'token risk'], example: 'GET /api/landmine/ONDO' },
+        landmineCalendar: { method: 'GET', path: '/api/landmine/calendar', priceUsd: LANDMINE_CALENDAR_PRICE_USD, freeExample: '/api/landmine/example', searches: ['unlock calendar', 'token unlocks', 'cliff schedule', 'supply overhang'], example: 'GET /api/landmine/calendar?days=45' },
         cryptoBottom: { method: 'GET', path: '/api/signals/crypto-bottom', priceUsd: '0.01', tiers: ['NONE', 'EARLY_TELL', 'CONFIRMED'], disclaimer: BOTTOM_DISCLAIMER, example: 'GET /api/signals/crypto-bottom?fresh=0' },
         endpoints: PAID.map(p => ({
             method: p.method.toUpperCase(),
@@ -500,7 +511,27 @@ const FRESH_QUERY = { fresh: { type: 'string', enum: ['0', '1'], description: '1
         responseDescription: 'Paid JSON. Research data, not financial advice. Each coin has tells_count and tier NONE, EARLY_TELL, or CONFIRMED. Cached about 10 minutes. A failed candle read is not settled.',
         responseSchema: { type: 'object', properties: { status: { type: 'string' }, signal: BOTTOM_OUTPUT_SCHEMA }, required: ['signal'] }
     };
+    const landmineSpec = {
+        path: '/api/landmine/{symbol}', method: 'get', price: LANDMINE_PRICE_USD, summary: LANDMINE_BLURB,
+        params: LANDMINE_PATH_SCHEMA,
+        ex: '/api/landmine/ONDO', pathEx: { symbol: 'ONDO' },
+        query: {
+            ...FRESH_QUERY,
+            chain: { type: 'string', description: 'Optional chain for GoPlus contract check (with address).', example: 'base' },
+            address: { type: 'string', description: 'Optional token contract address for GoPlus check (with chain).', example: EX_TOKEN }
+        },
+        responseDescription: 'Paid JSON. signal has verdict (LANDMINE, WATCH, CLEAR, UNKNOWN), reasons, unknowns, and checks (unlocks, float_overhang, exchange_status, recent_hacks, governance, contract_risk). Unknown stays UNKNOWN. Free example: GET /api/landmine/example.',
+        responseSchema: { type: 'object', properties: { status: { type: 'string' }, signal: LANDMINE_OUTPUT_SCHEMA }, required: ['signal'] }
+    };
+    const landmineCalSpec = {
+        path: '/api/landmine/calendar', method: 'get', price: LANDMINE_CALENDAR_PRICE_USD, summary: LANDMINE_CALENDAR_BLURB,
+        ex: '/api/landmine/calendar',
+        query: { days: { type: 'integer', description: 'Lookahead window in days (1-365, default 45).', example: 45 } },
+        responseDescription: 'Paid JSON. signal has cliffs (>=3% circulating supply within window), covered_symbols, and expiring_none_until. Free example: GET /api/landmine/example.',
+        responseSchema: { type: 'object', properties: { status: { type: 'string' }, signal: LANDMINE_CALENDAR_OUTPUT_SCHEMA }, required: ['signal'] }
+    };
     RAW_PAID.splice(at, 0, deepSpec, { ...deepSpec, path: '/api/honeypot-deep/{chain}/{address}', ex: '/api/honeypot-deep/base/' + EX_TOKEN }, briefSpec, bottomSpec);
+    RAW_PAID.push(landmineSpec, landmineCalSpec);
 }
 // Lead product first: daily brief, then the cheaper brief+regime bundle, then the token-safety cluster.
 {
@@ -543,7 +574,8 @@ const EXAMPLE_QUERY = {
     '/api/value': '?symbols=BNB,ETH&sort=score',
     '/api/value/{symbol}/history': '?weeks=12',
     '/api/growth': '?kind=chain&minRulesPassed=2',
-    '/api/growth/history': '?weeks=12&kind=chain'
+    '/api/growth/history': '?weeks=12&kind=chain',
+    '/api/landmine/calendar': '?days=45'
 };
 function exampleRequestFor(p) {
     const concrete = p.ex || p.path;
@@ -656,7 +688,9 @@ function agentCard() {
         const fuel = p.path === '/api/truck/fuel-surcharge';
         const verdict = p.path.startsWith('/api/verdict/');
         const honeypot = p.path.startsWith('/api/honeypot/');
-        const name = dailyBrief ? 'Daily crypto brief' : dailyBundle ? 'Daily bundle' : deep ? 'Deep honeypot check' : tokenBrief ? 'Token brief' : bottoms ? 'Crypto bottom watch' : whichRail ? 'Which rail' : fuel ? 'Fuel surcharge' : verdict ? 'Token safety screen' : honeypot ? 'Honeypot check' : `${p.method.toUpperCase()} ${p.path}`;
+        const landmineCal = p.path === '/api/landmine/calendar';
+        const landmine = p.path === '/api/landmine/{symbol}';
+        const name = dailyBrief ? 'Daily crypto brief' : dailyBundle ? 'Daily bundle' : deep ? 'Deep honeypot check' : tokenBrief ? 'Token brief' : bottoms ? 'Crypto bottom watch' : landmine ? 'Crypto landmine check' : landmineCal ? 'Unlock cliff calendar' : whichRail ? 'Which rail' : fuel ? 'Fuel surcharge' : verdict ? 'Token safety screen' : honeypot ? 'Honeypot check' : `${p.method.toUpperCase()} ${p.path}`;
         const tags = dailyBrief ? ['daily brief', 'market regime', 'wavetrend', 'crypto', 'x402']
             : dailyBundle ? ['daily bundle', 'daily brief', 'market regime', 'crypto', 'x402']
             : deep ? ['deep honeypot check', 'rug pull', 'token safety', 'holder concentration', 'liquidity lock', 'scam token', 'x402']
@@ -664,6 +698,8 @@ function agentCard() {
             : bottoms ? ['crypto bottom', 'research data', 'not financial advice', 'x402']
             : whichRail ? ['facilitator', 'which rail', 'x402', 'payment rail', 'base']
             : fuel ? ['eia', 'diesel', 'fuel surcharge', 'truck', 'x402']
+            : landmine ? ['token unlocks', 'crypto landmine', 'delisting check', 'unlock cliff', 'x402']
+            : landmineCal ? ['unlock calendar', 'token unlocks', 'cliff schedule', 'supply overhang', 'x402']
             : (verdict || honeypot) ? ['honeypot', 'honeypot check', 'token safety', 'token security', 'rug pull', 'scam token', 'contract risk', 'x402']
             : ['x402', 'usdc', 'base', p.featured ? 'paid' : 'unfeatured'];
         const examples = dailyBrief ? [p.exampleRequest, 'Daily crypto brief, refreshed on each closed 4h bar: regime, top coins, and BTC/ETH/SOL flows. Free teaser GET /api/brief/teaser is today\'s regime only.']
@@ -673,6 +709,8 @@ function agentCard() {
             : bottoms ? [p.exampleRequest, 'Crypto bottom-watch tells. Research data, not financial advice.']
             : whichRail ? [p.exampleRequest, 'Which x402 facilitator and which rail for a payment of this size.']
             : fuel ? [p.exampleRequest, 'EIA weekly diesel per-mile fuel surcharge. Source: U.S. EIA.']
+            : landmine ? [p.exampleRequest, 'Crypto landmine verdict: unlock cliffs (>=3% in 45d), float overhang, exchange delistings, 180d hacks, and active Snapshot dilution votes. Free example GET /api/landmine/example.']
+            : landmineCal ? [p.exampleRequest, 'Upcoming primary-source token unlock cliffs (>=3% of circulating supply) within ?days=45. Free example GET /api/landmine/example.']
             : (verdict || honeypot) ? [p.exampleRequest, 'Run a honeypot check for token safety, token security, rug pull, scam token, and contract risk before a swap, transfer, or approval.']
             : [p.exampleRequest];
         return {
@@ -814,6 +852,16 @@ async function buildMcp() {
         { address: z.string().optional().describe('seller wallet on Base, 0x...'), endpoint: z.string().optional().describe('x402 https endpoint URL'), lookbackDays: z.number().int().min(1).max(90).optional() },
         undefined, a => checkSellerReputation(repBody(a)), a => validateReputation(repBody(a)).error || null);
     const payBody = a => ({ payment: a.payment, policy: a.policy, seller: a.seller, ...(a.sellerRules ? { sellerRules: a.sellerRules } : {}) });
+    await paidTool('get_landmine_verdict', 'Crypto landmine check: unlock cliffs, float, delistings, 180d hacks, dilution votes', '/api/landmine/{symbol}', 'GET', LANDMINE_PRICE_USD, LANDMINE_BLURB,
+        { symbol: z.string().describe('Token ticker symbol, e.g. ONDO, HBAR, UNI'), chain: z.string().optional(), address: z.string().optional(), fresh: z.boolean().optional() },
+        a => `/api/landmine/${encodeURIComponent(String(a.symbol || 'ONDO').toUpperCase())}`,
+        a => evaluateLandmine(a.symbol, { chain: a.chain, address: a.address, fresh: !!a.fresh }),
+        a => validLandmineSymbol(a.symbol).error || null);
+    await paidTool('get_landmine_calendar', 'Upcoming >=3% primary-source token unlock cliffs', '/api/landmine/calendar', 'GET', LANDMINE_CALENDAR_PRICE_USD, LANDMINE_CALENDAR_BLURB,
+        { days: z.number().int().min(1).max(365).optional().describe('Lookahead window in days (1-365, default 45)') },
+        a => `/api/landmine/calendar?days=${a.days ?? 45}`,
+        a => Promise.resolve(getLandmineCalendar({ days: a.days })),
+        a => validCalendarDays(a.days).error || null);
     await paidTool('should_i_pay', 'Payment decision: may this agent pay, plus a signed audit record', '/api/pay/should-i-pay', 'POST', PAYDECISION_PLAN.priceUsd, SHOULD_I_PAY_COPY,
         { ...spendSchema, seller: z.object({ address: z.string().optional(), endpoint: z.string().optional(), lookbackDays: z.number().int().min(1).max(90).optional() }), sellerRules: z.object({ onCaution: z.enum(['pay', 'ask_human', 'dont_pay']).optional(), onUnknown: z.enum(['pay', 'ask_human', 'dont_pay']).optional(), minScore: z.number().int().min(0).max(100).optional() }).optional() },
         undefined, a => checkShouldIPay(payBody(a)), a => validatePayDecision(payBody(a)).error || null);
@@ -1075,7 +1123,7 @@ mountSalesReport(app);
 
 // Card-paid marketplace channels (RapidAPI / Apify). Off unless GW8 sets the channel env var on Render.
 mountMarketplace(app, signResponses);
-app.use(['/api/agent', '/api/dots', '/api/history', '/api/regime', '/api/coin', '/api/verdict', '/api/honeypot', '/api/verdict-deep', '/api/honeypot-deep', '/api/token-brief', '/api/signals', '/api/flows', '/api/brief', '/api/daily', '/api/rwa', '/api/govcontracts', '/api/kraken/listings', '/api/rules', '/api/rs', '/api/rails', '/api/truck', '/api/value', '/api/growth', '/api/spend/check', '/api/seller/reputation', '/api/pay/should-i-pay'], signResponses);
+app.use(['/api/agent', '/api/dots', '/api/history', '/api/regime', '/api/coin', '/api/verdict', '/api/honeypot', '/api/landmine', '/api/verdict-deep', '/api/honeypot-deep', '/api/token-brief', '/api/signals', '/api/flows', '/api/brief', '/api/daily', '/api/rwa', '/api/govcontracts', '/api/kraken/listings', '/api/rules', '/api/rs', '/api/rails', '/api/truck', '/api/value', '/api/growth', '/api/spend/check', '/api/seller/reputation', '/api/pay/should-i-pay'], signResponses);
 app.all('/api/agent', handleX402Agent);
 
 // Cheaper single-purpose products (signal only)
@@ -1132,10 +1180,10 @@ const alertsProduct = (req) => {
     return {
         url: SUB_URL, method: "POST", amount: ALERT_PLAN.amount, noPass: true,
         name: "GW8 Green-Dot Webhook Alerts (30 days)",
-        description: `WaveTrend green-dot alerts: subscribe a public https webhook to NEW green oversold band dots on 66 Kraken 4h pairs (filter outer, inner, or all; optional pairs). HMAC-signed POSTs for ${ALERT_PLAN.days} days or ${ALERT_PLAN.maxAlerts} alerts. $${ALERT_PLAN.priceUsd} USDC. Invalid bodies rejected before payment. Signal only.`,
-        tags: ["wavetrend alerts", "green dots", "oversold", "webhook", "band dots"],
-        serviceName: "GW8 WaveTrend Alerts",
-        inputProps: { webhookUrl: { type: "string", example: "https://example.com/hook" }, filter: { type: "string", enum: ["outer", "inner", "all"], example: "outer" }, pairs: { type: "array", items: { type: "string" }, example: ["BTC", "ETH"] } },
+        description: `Webhook alerts: subscribe a public https URL to WaveTrend green dots (filter outer/inner/all, 66 Kraken pairs) OR Crypto Landmine verdict/cliff flips (filter landmine, optional symbols). HMAC-signed POSTs for ${ALERT_PLAN.days}d or ${ALERT_PLAN.maxAlerts} alerts. ${ALERT_PLAN.priceUsd} USDC. Signal only.`,
+        tags: ["wavetrend alerts", "landmine alerts", "unlock alerts", "webhook", "band dots"],
+        serviceName: "GW8 Webhook Alerts",
+        inputProps: { webhookUrl: { type: "string", example: "https://example.com/hook" }, filter: { type: "string", enum: ["outer", "inner", "all", "landmine"], example: "landmine" }, pairs: { type: "array", items: { type: "string" }, example: ["BTC", "ETH"] }, symbols: { type: "array", items: { type: "string" }, example: ["ONDO", "HBAR"] } },
         bodyRequired: ["webhookUrl"],
         example: { subscriptionId: "sub_…", filter: "outer", expiresAt: "2026-11-17T00:00:00Z", alertsLeft: ALERT_PLAN.maxAlerts, note: "one-time webhook secret returned once at subscribe" },
         precheck: async (r) => { v = await validateSubscribe(r.body, COINS); return v.error ? v : null; },
@@ -1220,6 +1268,55 @@ app.get('/api/coin/:symbol', (req, res) => {
 // Upgrades-4: token verdict, flows, daily brief (signal only, public data)
 app.get('/api/proof/pubkey', (req, res) => res.json(publicKeyInfo()));
 // Free static example of the paid screen. Registered before /:chain/:address so "example" is not a chain.
+app.get('/api/landmine/example', (req, res) => res.json({ ...landmineExampleBody(), url: `${BASE_URL}/api/landmine/example` }));
+app.get('/api/landmine/calendar', (req, res) => {
+    const dc = validCalendarDays(req.query.days);
+    return handleX402Agent(req, res, {
+        url: `${BASE_URL}/api/landmine/calendar`,
+        amount: usdAtomic(LANDMINE_CALENDAR_PRICE_USD),
+        name: LANDMINE_CALENDAR_SERVICE_NAME,
+        description: LANDMINE_CALENDAR_BLURB,
+        tags: LANDMINE_CALENDAR_TAGS,
+        serviceName: LANDMINE_CALENDAR_SERVICE_NAME,
+        routeTemplate: '/api/landmine/calendar',
+        inputProps: { days: { type: 'integer', description: 'Lookahead window in days (1-365, default 45).', example: 45 } },
+        outputSchema: LANDMINE_CALENDAR_OUTPUT_SCHEMA,
+        example: structuredClone(LANDMINE_CALENDAR_EXAMPLE_SIGNAL),
+        freeExample: { ...landmineExampleBody(), url: `${BASE_URL}/api/landmine/example` },
+        precheck: async () => (dc.error ? { error: dc.error } : null),
+        deliver: async () => getLandmineCalendar({ days: dc.days }),
+    });
+});
+app.get('/api/landmine/:symbol', (req, res) => {
+    const sc = validLandmineSymbol(req.params.symbol);
+    const chain = req.query.chain ? String(req.query.chain).trim().toLowerCase() : null;
+    const address = req.query.address ? String(req.query.address).trim() : null;
+    const fresh = req.query.fresh === '1' || req.query.fresh === 'true';
+    return handleX402Agent(req, res, {
+        url: sc.error ? `${BASE_URL}/api/landmine/{symbol}` : `${BASE_URL}/api/landmine/${sc.symbol}`,
+        amount: usdAtomic(LANDMINE_PRICE_USD),
+        name: LANDMINE_SERVICE_NAME,
+        description: LANDMINE_BLURB,
+        tags: LANDMINE_TAGS,
+        serviceName: LANDMINE_SERVICE_NAME,
+        routeTemplate: '/api/landmine/:symbol',
+        pathSchema: LANDMINE_PATH_SCHEMA,
+        inputProps: {
+            fresh: { type: 'string', description: '1 skips the 5-minute cache.', enum: ['0', '1'], example: '0' },
+            chain: { type: 'string', description: 'Optional chain for GoPlus contract check (requires address).', example: 'base' },
+            address: { type: 'string', description: 'Optional token contract address for GoPlus check (requires chain).', example: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913' },
+        },
+        outputSchema: LANDMINE_OUTPUT_SCHEMA,
+        example: structuredClone(LANDMINE_EXAMPLE_SIGNAL),
+        freeExample: { ...landmineExampleBody(), url: `${BASE_URL}/api/landmine/example` },
+        precheck: async () => {
+            if (sc.error) return { error: sc.error };
+            if ((chain && !address) || (!chain && address)) return { error: 'chain and address must both be provided for contract risk enrichment' };
+            return null;
+        },
+        deliver: () => evaluateLandmine(sc.symbol, { chain, address, fresh }),
+    });
+});
 app.get('/api/verdict/example', (req, res) => res.json({ ...verdictExampleBody(), url: `${BASE_URL}/api/verdict/example` }));
 // /api/honeypot is the same screen and price as /api/verdict. The path is an alias so Bazaar can match "honeypot".
 function sendVerdictChallenge(req, res) {

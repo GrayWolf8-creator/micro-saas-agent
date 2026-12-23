@@ -93,13 +93,21 @@ export async function checkWebhookUrl(raw) {
 }
 
 // ---------- subscribe ----------
-const FILTERS = ['outer', 'inner', 'all'];
+const FILTERS = ['outer', 'inner', 'all', 'landmine'];
 export async function validateSubscribe(body, coins) {
     const b = body || {};
-    const filter = b.filter ?? 'outer';
-    if (!FILTERS.includes(filter)) return { error: 'filter must be outer | inner | all' };
+    const filter = b.filter ?? (b.type === 'landmine' ? 'landmine' : 'outer');
+    if (!FILTERS.includes(filter)) return { error: 'filter must be outer | inner | all | landmine' };
     let pairs = null;
-    if (b.pairs != null) {
+    if (filter === 'landmine') {
+        const rawList = b.symbols != null ? b.symbols : b.pairs;
+        if (rawList != null) {
+            if (!Array.isArray(rawList) || rawList.length === 0 || rawList.length > 100) return { error: 'symbols must be a non-empty array of up to 100 token symbols' };
+            pairs = [...new Set(rawList.map(p => String(p).trim().toUpperCase().replace(/[/-]USD$/, '')))];
+            const bad = pairs.filter(p => !/^[A-Z0-9]{1,15}$/.test(p));
+            if (bad.length) return { error: `invalid symbols: ${bad.join(',')}` };
+        }
+    } else if (b.pairs != null) {
         if (!Array.isArray(b.pairs) || b.pairs.length > 66) return { error: 'pairs must be an array of coin symbols' };
         pairs = [...new Set(b.pairs.map(p => String(p).toUpperCase().replace(/\/USD$/, '')))];
         const bad = pairs.filter(p => !coins.includes(p));
@@ -121,7 +129,9 @@ export async function createSubscription(v, payer) {
     all[id] = { id, secret, webhookUrl: v.webhookUrl, filter: v.filter, pairs: v.pairs, createdAt: new Date(now).toISOString(),
         expiresAt: new Date(now + ALERT_PLAN.days * 86400e3).toISOString(), alertsLeft: ALERT_PLAN.maxAlerts, payer: payer || null, failures: 0 };
     await save();
-    return { subscriptionId: id, secret, webhookUrl: v.webhookUrl, filter: v.filter, pairs: v.pairs || 'all 66',
+    const defaultScope = v.filter === 'landmine' ? 'all landmine symbols' : 'all 66';
+    return { subscriptionId: id, secret, webhookUrl: v.webhookUrl, filter: v.filter, pairs: v.pairs || defaultScope,
+        ...(v.filter === 'landmine' ? { symbols: v.pairs || defaultScope } : {}),
         expiresAt: all[id].expiresAt, alertsLeft: ALERT_PLAN.maxAlerts,
         verify: 'Each POST carries X-GW8-Signature: t=<unix>,v1=<hex HMAC-SHA256(secret, `${t}.${rawBody}`)>. Store the secret; it is shown only once.',
         disclaimer: 'signal only, not financial advice' };
@@ -136,7 +146,8 @@ export async function getStatus(id) {
     const all = await load(); if (!all) return null;
     const s = all[id];
     if (!s) return null;
-    return { subscriptionId: s.id, filter: s.filter, pairs: s.pairs || 'all 66', expiresAt: s.expiresAt, alertsLeft: s.alertsLeft, active: isActive(s) };
+    const defaultScope = s.filter === 'landmine' ? 'all landmine symbols' : 'all 66';
+    return { subscriptionId: s.id, filter: s.filter, pairs: s.pairs || defaultScope, ...(s.filter === 'landmine' ? { symbols: s.pairs || defaultScope } : {}), expiresAt: s.expiresAt, alertsLeft: s.alertsLeft, active: isActive(s) };
 }
 const isActive = s => s.alertsLeft > 0 && Date.parse(s.expiresAt) > Date.now() && s.failures < 20;
 
@@ -167,6 +178,7 @@ export async function onRefresh(wt) {
     let sent = 0, changed = false;
     for (const s of Object.values(all)) {
         if (!isActive(s)) continue;
+        if (s.filter === 'landmine') continue;
         const dots = fresh.filter(d => (s.filter === 'all' || d.band === s.filter) && (!s.pairs || s.pairs.includes(d.name)));
         if (!dots.length) continue;
         const ok = await post(s, { type: 'green_band_dot', subscriptionId: s.id, asOf: wt.asOf,
@@ -178,4 +190,71 @@ export async function onRefresh(wt) {
     if (changed) await save();
     return { sent, newDots: fresh.length };
 }
-export function _resetForTest() { seen.clear(); seeded = false; subs = null; loadState = 'init'; }
+// ---------- Landmine alert dispatch (Phase 2) ----------
+const landmineState = new Map();
+let landmineSeeded = false;
+
+function extractLandmineState(snap) {
+    const symbol = String(snap.symbol || '').trim().toUpperCase().replace(/[/-]USD$/, '');
+    const verdict = snap.verdict || 'UNKNOWN';
+    const nextCliff = (snap.checks && snap.checks.unlocks && snap.checks.unlocks.next_cliff) || null;
+    const cliffDays = snap.next_cliff_days != null ? Number(snap.next_cliff_days) : (nextCliff && nextCliff.days_until != null ? Number(nextCliff.days_until) : null);
+    const cliffPct = snap.next_cliff_pct != null ? Number(snap.next_cliff_pct) : (nextCliff && nextCliff.pct_circ != null ? Number(nextCliff.pct_circ) : null);
+    const cliffDate = snap.next_cliff_date || (nextCliff && nextCliff.date) || null;
+    const cliff45 = cliffDays != null && cliffDays >= 0 && cliffDays <= 45 && cliffPct != null && cliffPct >= 3;
+    const reasons = Array.isArray(snap.reasons) ? snap.reasons : [];
+    const asOf = snap.as_of_utc || new Date().toISOString();
+    return { symbol, verdict, cliff45, cliffDays, cliffPct, cliffDate, reasons, asOf };
+}
+
+export async function onLandmineRefresh(snapshots) {
+    const list = Array.isArray(snapshots) ? snapshots : Object.values(snapshots || {});
+    const items = list.map(extractLandmineState).filter(x => x.symbol);
+    if (!landmineSeeded) {
+        for (const it of items) landmineState.set(it.symbol, it);
+        landmineSeeded = true;
+        return { seeded: true, count: items.length };
+    }
+    const events = [];
+    for (const curr of items) {
+        const prev = landmineState.get(curr.symbol);
+        const triggers = [];
+        if (prev && prev.verdict !== curr.verdict) triggers.push('verdict_change');
+        if ((!prev || !prev.cliff45) && curr.cliff45) triggers.push('cliff_45d_entered');
+        if (!prev && !curr.cliff45 && (curr.verdict === 'LANDMINE' || curr.verdict === 'WATCH')) triggers.push('new_risk_detected');
+        landmineState.set(curr.symbol, curr);
+        if (triggers.length) {
+            events.push({
+                symbol: curr.symbol,
+                triggers,
+                previous_verdict: prev ? prev.verdict : null,
+                verdict: curr.verdict,
+                cliff_45d: curr.cliff45 ? { date: curr.cliffDate, days_until: curr.cliffDays, pct_circ: curr.cliffPct } : null,
+                reasons: curr.reasons,
+                as_of_utc: curr.asOf,
+            });
+        }
+    }
+    if (!events.length) return { sent: 0, changes: 0 };
+    const all = await load(); if (!all) return { sent: 0, unavailable: true };
+    let sent = 0, changed = false;
+    const asOf = events[0].as_of_utc || new Date().toISOString();
+    for (const s of Object.values(all)) {
+        if (!isActive(s) || s.filter !== 'landmine') continue;
+        const matched = events.filter(ev => !s.pairs || s.pairs.includes(ev.symbol));
+        if (!matched.length) continue;
+        const ok = await post(s, {
+            type: 'landmine_alert',
+            subscriptionId: s.id,
+            asOf,
+            events: matched,
+            disclaimer: 'signal only, not financial advice',
+        });
+        if (ok) { s.alertsLeft -= 1; s.failures = 0; sent++; } else s.failures += 1;
+        changed = true;
+    }
+    if (changed) await save();
+    return { sent, changes: events.length };
+}
+
+export function _resetForTest() { seen.clear(); seeded = false; landmineState.clear(); landmineSeeded = false; subs = null; loadState = 'init'; }

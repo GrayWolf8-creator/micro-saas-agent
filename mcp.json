@@ -39,6 +39,14 @@
     "check_spend_policy",
     "check_seller_reputation",
     "buy_day_pass",
+    "get_token_verdict_deep",
+    "get_token_brief",
+    "get_crypto_bottom",
+    "get_landmine_verdict",
+    "get_genius_act_stablecoin",
+    "get_genius_act_table",
+    "get_landmine_calendar",
+    "get_pretrade_gatekeeper",
     "get_signing_pubkey"
   ],
   "dayPass": {

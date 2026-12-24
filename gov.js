@@ -1,7 +1,7 @@
 // gov.js — recent federal contract awards to AI / drone / nuclear / robotics / space / quantum / defense-tech companies.
 // Source: USAspending.gov public API (no key). Curated recipient->ticker map; private companies keep ticker null.
 // Nothing invented: amounts, dates, agencies and descriptions are USAspending fields as returned.
-import { fetchDod, normCn, DOD_SOURCES } from './dod.js';
+import { fetchDod, fetchDodUsaspending, normCn, DOD_SOURCES, USASPENDING_TX_API } from './dod.js';
 const DISCLAIMER = 'signal only, not financial advice';
 const TTL = 30 * 60 * 1000, DAYS = 14;
 const API = 'https://api.usaspending.gov/api/v2/search/spending_by_transaction/';
@@ -65,8 +65,9 @@ export function buildGov(rows, start, end, now = Date.now(), failed = []) {
 function mergeDod(base, dod) {
   const out = [], other = [];
   for (const r of dod.rows) {
+    const fb = r.fallbackSource === 'usaspending-dod';
     const c = match(r.recipientText);
-    const row = { source: 'dod-announcement', date: r.awardedDate, announcedOn: r.annDate, recipient: r.company, company: c ? c[3] : r.company, ticker: c ? c[1] : null, sector: c ? c[2] : null,
+    const row = { source: fb ? 'usaspending-dod-fallback' : 'dod-announcement', date: r.awardedDate, announcedOn: r.annDate, recipient: r.company, company: c ? c[3] : r.company, ticker: c ? c[1] : null, sector: c ? c[2] : null,
       amountUsd: r.amountUsd, amountType: r.amountType, agency: 'Department of War (DoD)', subAgency: r.branch, contractingActivity: r.contractingActivity, location: r.location,
       awardId: r.contractNumber, contractNumbers: r.contractNumbers, multipleAwardees: r.multipleAwardees, description: r.description, link: r.link };
     (c ? out : other).push(row);
@@ -112,7 +113,19 @@ function refresh() {
       if (keep.length) {
         dod = { rows: keep, days: [...new Set(keep.map(r => r.annDate))].sort().reverse(), failed: [] };
         dodStatus = 'cached'; dodExtra.dodCachedFrom = new Date(lastDodGood.t).toISOString();
-      } else { dod = { rows: [], days: [], failed: [] }; dodStatus = 'unavailable'; }
+      } else {
+        // Wave 3 (staged): no recent last-good copy. Try USAspending.gov DoD contract transactions (public, no key,
+        // not blocked like the war.gov article pages). Labelled fallback; if it fails, stay unavailable. Never invented.
+        try {
+          const fbRes = await fetchDodUsaspending(DAYS);
+          dod = fbRes; dodStatus = 'fallback-usaspending';
+          dodExtra.dodFallback = { source: USASPENDING_TX_API, rows: fbRes.rows.length, window: fbRes.window, truncated: fbRes.truncated,
+            note: 'war.gov daily announcements unavailable; DoD rows are USAspending DoD contract transactions (positive obligations) in the window, published with a lag, not the daily >= $7.5M announcements.' };
+        } catch (e) {
+          dod = { rows: [], days: [], failed: [] }; dodStatus = 'unavailable';
+          dodExtra.dodFallbackError = e.status ? 'HTTP ' + e.status : (e.name === 'TimeoutError' ? 'timeout' : (e.cause?.code || e.message));
+        }
+      }
     }
     const m = mergeDod(base, dod);
     const data = { ...base, awards: m.awards, count: m.awards.length, byCompany: totals(m.awards), otherLargeDodAwards: m.otherDod.slice(0, 10),
@@ -138,9 +151,10 @@ export async function getGovContracts(f = {}) {
   return { ...all, otherLargeDodAwards: (tk || sec) ? [] : all.otherLargeDodAwards.filter(a => !q || `${a.recipient} ${a.description}`.toUpperCase().includes(q)), filters: { ticker: tk, sector: sec, q: f.q || null }, count: total, awards: awards.slice(0, 50), truncated: total > 50,
     byCompany: totals(awards),
     coverage: { sectors: GOV_SECTORS, companies: GOV_COMPANIES.map(c => ({ match: c[0], ticker: c[1], sector: c[2] })) },
-    sources: [API + ' (contract award types A-D, transactions by action_date)', 'https://www.usaspending.gov', ...DOD_SOURCES],
+    sources: [API + ' (contract award types A-D, transactions by action_date)', 'https://www.usaspending.gov', ...DOD_SOURCES, ...(all.sourceStatus?.dodAnnouncements === 'fallback-usaspending' ? [USASPENDING_TX_API + ' (DoD fallback: awarding agency Department of Defense, action_date)'] : [])],
     notes: [
       ...(all.sourceStatus?.dodAnnouncements === 'unavailable' ? [`DoD daily contract announcements (war.gov) are currently unavailable from our host${all.dodUnavailableReason ? ` (${all.dodUnavailableReason})` : ' (blocked)'}; DoD awards in this response come only from USAspending, which publishes them with a ~90-day lag. This source is retried on every cache refresh and recovers automatically if unblocked.`] : []),
+      ...(all.sourceStatus?.dodAnnouncements === 'fallback-usaspending' ? [`DoD daily contract announcements (war.gov) are currently unavailable from our host${all.dodUnavailableReason ? ` (${all.dodUnavailableReason})` : ''}; source=usaspending-dod-fallback rows are DoD contract transactions from USAspending.gov in the same window. USAspending publishes DoD actions with a lag, so recent large awards may be missing.`] : []),
       ...(all.sourceStatus?.dodAnnouncements === 'cached' ? [`DoD daily contract announcements (war.gov) could not be fetched on the latest refresh${all.dodUnavailableReason ? ` (${all.dodUnavailableReason})` : ''}; source=dod-announcement rows come from the last successful fetch at ${all.dodCachedFrom}, limited to announcements inside the 14-day window.`] : []),
       'source=dod-announcement rows are parsed from the Department of War daily contract announcements (awards >= $7.5M, posted ~5pm ET on business days). amountUsd there is the announced value (amountType: ceiling / modification / announced value), often a contract ceiling, not money obligated today; read the description for obligated funds.',
       'DoD rows are matched to tickers by company name in the award paragraph; for multiple-awardee contracts the ceiling is shared, not per company. otherLargeDodAwards lists the biggest unmapped DoD awards (ticker null). A USAspending row with the same contract number is folded into the DoD row (usaspendingLink).',
@@ -160,6 +174,9 @@ export async function getGovStatus() {
     const out = { status: 'ok', asOf: all.asOf, cached: !!all.cached, stale: !!all.stale, sourceStatus: all.sourceStatus, dodAnnouncementDays: all.dodAnnouncementDays, dodAwardsParsed: all.dodAwardsParsed, count: all.count };
     if (all.dodUnavailableReason) out.dodUnavailableReason = all.dodUnavailableReason;
     if (all.dodCachedFrom) out.dodCachedFrom = all.dodCachedFrom;
+    if (all.dodFallback) out.dodFallback = all.dodFallback;
+    if (all.dodFallbackError) out.dodFallbackError = all.dodFallbackError;
+    if (all.sourceStatus?.dodAnnouncements === 'fallback-usaspending') out.dodNote = `DoD daily announcements (war.gov) unavailable${all.dodUnavailableReason ? `: ${all.dodUnavailableReason}` : ''}. DoD rows come from the USAspending.gov fallback (published with a lag).`;
     if (all.sourceStatus?.dodAnnouncements === 'unavailable') out.dodNote = `DoD daily announcements (war.gov) unavailable${all.dodUnavailableReason ? `: ${all.dodUnavailableReason}` : ''}. DoD awards come only from USAspending (~90-day lag).`;
     return out;
   };

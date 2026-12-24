@@ -64,3 +64,51 @@ export async function fetchDod(days = 14, now = Date.now()) {
   return { rows, days: recent.map(x => x.date), failed };
 }
 export const DOD_SOURCES = [RSS, 'https://www.war.gov/News/Contracts/'];
+
+// Wave 3 (staged): non-403 fallback for DoD awards. Used only when the war.gov daily announcements fail.
+// Source: USAspending.gov public API (no key). Returns DoD contract transactions (award types A-D) with a positive
+// obligation inside the same window, in the row shape parseArticle() produces, so gov.js mergeDod() can use them.
+// These are NOT the daily >= $7.5M announcements: USAspending publishes DoD actions with a lag, so large awards can be
+// missing. Nothing is invented; on any failure the caller keeps its existing cached/unavailable behavior.
+export const USASPENDING_TX_API = 'https://api.usaspending.gov/api/v2/search/spending_by_transaction/';
+const USA_TIMEOUT_MS = 10000, USA_MAX_PAGES = 3, USA_PAGE = 100;
+
+export function mapUsaspendingDodRow(x) {
+  const amt = x['Transaction Amount'];
+  if (typeof amt !== 'number' || !(amt > 0)) return null; // skip $0 admin mods and de-obligations
+  const recipient = x['Recipient Name'] ? String(x['Recipient Name']).trim() : null;
+  if (!recipient) return null;
+  const awardId = x['Award ID'] ? String(x['Award ID']) : null;
+  const desc = x['Transaction Description'] ? String(x['Transaction Description']).slice(0, 400) : null;
+  return {
+    annDate: x['Action Date'] || null, awardedDate: x['Action Date'] || null,
+    branch: x['Awarding Sub Agency'] || null, company: recipient, location: null, recipientText: recipient,
+    amountUsd: Math.round(amt * 100) / 100, amountType: 'obligation (USAspending transaction)',
+    contractNumber: awardId, contractNumbers: awardId ? [awardId] : [], multipleAwardees: false,
+    contractingActivity: null, description: desc,
+    link: x.generated_internal_id ? 'https://www.usaspending.gov/award/' + x.generated_internal_id : null,
+    modification: x['Mod'] ?? null, fallbackSource: 'usaspending-dod',
+  };
+}
+
+export async function fetchDodUsaspending(days = 14, now = Date.now(), fetchImpl = fetch) {
+  const end = new Date(now).toISOString().slice(0, 10), start = new Date(now - days * 86400000).toISOString().slice(0, 10);
+  const rows = []; let page = 1, hasNext = true;
+  while (hasNext && page <= USA_MAX_PAGES) {
+    const body = {
+      filters: { agencies: [{ type: 'awarding', tier: 'toptier', name: 'Department of Defense' }],
+        time_period: [{ start_date: start, end_date: end, date_type: 'action_date' }], award_type_codes: ['A', 'B', 'C', 'D'] },
+      fields: ['Award ID', 'Recipient Name', 'Action Date', 'Transaction Amount', 'Awarding Agency', 'Awarding Sub Agency', 'Transaction Description', 'Mod', 'generated_internal_id'],
+      sort: 'Transaction Amount', order: 'desc', limit: USA_PAGE, page };
+    const r = await fetchImpl(USASPENDING_TX_API, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(USA_TIMEOUT_MS) });
+    if (!r.ok) { const e = new Error('HTTP ' + r.status); e.status = r.status; throw e; }
+    const j = await r.json();
+    for (const x of j.results || []) {
+      if (x['Awarding Agency'] && x['Awarding Agency'] !== 'Department of Defense') continue; // guard: keep DoD only
+      const m = mapUsaspendingDodRow(x); if (m) rows.push(m);
+    }
+    hasNext = !!j.page_metadata?.hasNext; page++;
+  }
+  return { rows, days: [...new Set(rows.map(r => r.annDate).filter(Boolean))].sort().reverse(), failed: [], window: { start, end }, truncated: hasNext };
+}
+

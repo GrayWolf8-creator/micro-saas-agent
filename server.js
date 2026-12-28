@@ -62,6 +62,7 @@ import { withCategory, capDescription, categoryOf, isFeatured } from './catalog.
 import { schemaFromExample, cloneSchema, ensureDescribed, applyFieldDocs, outputDocsFor } from './bazaar.js';
 import { trimBazaarP10 } from './bazaar_trim_p10.js'; // P10 offline trim
 import { mountMarketplace } from './marketplace.js';
+import { bandwidthMiddleware } from './bandwidth.js'; // bandwidth patch: gzip 402 bodies + compact repeat unpaid quotes
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -84,6 +85,7 @@ const SHOULD_I_PAY_CHALLENGE = '[Payment decision: may this agent pay, plus a si
 const SPEND_CHECK_CHALLENGE = '[Spend policy: agent payment rules check, plus a signed audit record] Check one proposed payment against the buyer\'s rules (per-tx limit, rolling cap with spent-so-far, categories, allow/deny lists, hours+timezone, assets/chains, human-approval threshold). Returns allow / deny / needs_approval, which rules fired, and a signed audit record (decisionReceipt). Verify free at POST /api/receipt/verify; public key at GET /.well-known/gw8-receipt-key. Stateless, deterministic; moves no money. $0.02.';
 
 const app = express();
+app.use(bandwidthMiddleware); // before routes so it can wrap res.end for unpaid 402 quotes
 const PORT = process.env.PORT || 3000;
 
 app.use(express.json());

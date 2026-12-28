@@ -16,7 +16,7 @@ import { normalizeRoute } from '../stats.js';
 
 const ROOT = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const NOW = Date.parse('2026-12-23T22:00:00.000Z');
-const COVERED = ['USDC', 'USDT', 'PYUSD', 'USDP', 'RLUSD', 'USDG', 'USAT', 'USDS', 'DAI', 'FDUSD', 'USDE', 'TUSD'];
+const COVERED = ['USDC', 'USDT', 'PYUSD', 'USDP', 'RLUSD', 'USDG', 'USAT', 'USDS', 'DAI', 'FDUSD', 'USDE', 'TUSD', 'USDB', 'OUSD'];
 
 describe('GENIUS Act readiness engine (offline)', () => {
   test('prices, service names <= 32 chars, category descriptions <= 500 chars', () => {
@@ -104,6 +104,61 @@ describe('GENIUS Act readiness engine (offline)', () => {
     for (const s of ['USDC', 'PYUSD', 'USDP', 'RLUSD', 'USAT']) {
       assert.equal(data.stablecoins[s].genius_approval.status, 'NOT_LISTED_AS_APPROVED');
     }
+  });
+
+  test('Bridge stablecoins USDB and OUSD are covered and list Bridge Building Inc. as issuer', () => {
+    const data = loadGeniusData();
+    for (const [sym, name] of [['USDB', 'USDBridge'], ['OUSD', 'Open USD']]) {
+      const r = evaluateGenius(sym, { now: NOW });
+      assert.equal(r.covered, true, sym);
+      assert.equal(r.name, name, sym);
+      assert.equal(r.status, 'UNKNOWN', sym + ' issuer path is UNKNOWN while BBI state of formation is unverified');
+      assert.equal(r.issuer.name, 'Bridge Building Inc. (BBI)', sym);
+      assert.equal(r.issuer.formed_in_us, null, sym);
+      assert.match(r.issuer.regulator_note, /state of formation was not verified from the opened primary sources/, sym);
+      assert.equal(r.issuer.genius_approval.status, 'NOT_LISTED_AS_APPROVED', sym);
+      assert.equal(r.yield.issuer_pays_holder_yield, false, sym);
+      assert.ok(r.sources.some(u => /bridge\.xyz|joinopenstandard\.com/.test(u)), sym + ' cites a Bridge or Open Standard source');
+      assert.ok(r.sources.includes(data.statute.occ_public_applications.source_url), sym + ' cites OCC GENIUS list');
+      assert.equal(evaluateGenius(sym.toLowerCase(), { now: NOW }).symbol, sym);
+      assert.ok(GENIUS_BLURB.includes(sym), 'blurb lists ' + sym);
+    }
+    const list = getGeniusList({ now: NOW });
+    for (const sym of ['USDB', 'OUSD']) assert.ok(list.stablecoins.some(r => r.symbol === sym), 'table lists ' + sym);
+    const teaser = geniusCheckerPayload('usdb', { now: NOW });
+    assert.equal(teaser.symbol, 'USDB');
+    assert.equal(teaser.teaser, true);
+    for (const k of ['criteria', 'reserves', 'reserve_reporting', 'yield', 'sources', 'statute']) assert.equal(k in teaser, false, 'USDB teaser omits ' + k);
+  });
+
+  test('Bridge National Trust Bank OCC trust charter is not a GENIUS Act permitted-issuer approval', () => {
+    const data = loadGeniusData();
+    assert.match(data.policy, /national trust bank charter is NOT recorded as a GENIUS Act permitted payment stablecoin issuer approval/);
+    assert.equal(data.statute.occ_public_applications.approvals_listed, 0);
+    const apps = data.statute.occ_public_applications.applications;
+    assert.deepEqual(apps.map(a => a.applicant).sort(), ['1MONEY USA, INC.', 'Anzens, Inc.']);
+    assert.ok(apps.every(a => a.status === 'Pending'));
+    assert.ok(!apps.some(a => /bridge/i.test(a.applicant)), 'Bridge is not an OCC GENIUS applicant on the checked list');
+    for (const sym of ['USDB', 'OUSD']) {
+      const c = data.stablecoins[sym];
+      assert.equal(c.genius_approval.status, 'NOT_LISTED_AS_APPROVED', sym);
+      assert.notEqual(c.genius_approval.status, 'APPROVED', sym);
+      assert.notEqual(evaluateGenius(sym, { now: NOW }).status, 'US_ISSUER_APPROVED', sym);
+      assert.notEqual(evaluateGenius(sym, { now: NOW }).status, 'US_ISSUER_APPROVAL_NOT_LISTED', sym + ' trust charter is not turned into a U.S. issuer finding');
+      assert.equal(c.issuer.formed_in_us, null, sym);
+      assert.match(c.issuer.regulator_note, /trust bank charter, not a listed GENIUS Act permitted-issuer approval/, sym);
+      assert.ok(c.issuer.sources.includes('https://www.occ.gov/topics/charters-and-licensing/interpretations-and-actions/2026/cd1365.pdf'), sym + ' cites OCC CD #1365');
+      assert.ok(c.watchouts.some(w => /trust bank charter, not a GENIUS Act permitted-issuer approval/.test(w)), sym);
+    }
+    const bridge = data.statute.implementation_status.find(e => /Bridge National Trust Bank/.test(e.fact) && e.date === '2026-12-18');
+    assert.ok(bridge, 'implementation status records the Dec 18, 2026 Bridge charter approval');
+    assert.match(bridge.fact, /not a GENIUS Act permitted-issuer approval/);
+  });
+
+  test('xUSD (Bridge white-label variants) is not a covered symbol', () => {
+    const r = evaluateGenius('XUSD', { now: NOW });
+    assert.equal(r.covered, false);
+    assert.equal(r.status, 'UNKNOWN');
   });
 
   test('table lists all covered coins; example is a static sample', () => {

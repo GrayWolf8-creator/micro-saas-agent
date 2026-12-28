@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "curated_by": "GW8 Capital (primary and issuer public sources only; every field cites a source)",
-  "checked_at": "2026-12-23",
+  "checked_at": "2026-12-28",
   "policy": "Only facts read from the cited source are recorded. Anything not verified is null and is reported as UNKNOWN. A national trust bank charter is NOT recorded as a GENIUS Act permitted payment stablecoin issuer approval.",
   "statute": {
     "name": "Guiding and Establishing National Innovation for U.S. Stablecoins Act (GENIUS Act), Public Law 119-27",
@@ -137,11 +137,21 @@
         "date": "2026-12-23",
         "fact": "OCC GENIUS Act page lists the OCC as now accepting applications and waiver requests. Applications listed: 1MONEY USA, INC. (received 12/16/2026, pending) and Anzens, Inc. (received 12/18/2026, pending). No approval is listed.",
         "source_url": "https://www.occ.gov/topics/charters-and-licensing/genius-act/index-genius-act.html"
+      },
+      {
+        "date": "2026-12-18",
+        "fact": "OCC letter dated December 18, 2026 (Corporate Decision #1365): final conditional approval of the application to charter Bridge National Trust Bank (Charter No. 25393); organizers authorized to open the bank on December 21, 2026. Condition 2 requires the bank, if and to the extent necessary, to conform its activities, including stablecoin issuance and redemption, to comply with the GENIUS Act. This is a national trust bank charter approval, not a GENIUS Act permitted-issuer approval. Stripe (Dec 21, 2026) and Open Standard (Dec 21, 2026) state issuance will move to the bank in the coming weeks.",
+        "source_url": "https://www.occ.gov/topics/charters-and-licensing/interpretations-and-actions/2026/cd1365.pdf"
+      },
+      {
+        "date": "2026-12-28",
+        "fact": "OCC GENIUS Act page rechecked: applications listed are unchanged, 1MONEY USA, INC. (received 12/16/2026, License, pending) and Anzens, Inc. (received 12/18/2026, License, pending). The waiver-requests table lists the same two applicants, both pending. No approval is listed. Bridge, Bridge Building Inc., and Bridge National Trust Bank do not appear in either table.",
+        "source_url": "https://www.occ.gov/topics/charters-and-licensing/genius-act/index-genius-act.html"
       }
     ],
     "occ_public_applications": {
       "source_url": "https://www.occ.gov/topics/charters-and-licensing/genius-act/index-genius-act.html",
-      "checked_at": "2026-12-23",
+      "checked_at": "2026-12-28",
       "applications": [
         {
           "date_received": "2026-12-16",
@@ -161,7 +171,7 @@
     }
   },
   "status_labels": {
-    "US_ISSUER_APPROVAL_NOT_LISTED": "U.S. issuer. No GENIUS Act permitted-issuer approval for this issuer appears on the OCC public applications list checked on 2026-12-23.",
+    "US_ISSUER_APPROVAL_NOT_LISTED": "U.S. issuer. No GENIUS Act permitted-issuer approval for this issuer appears on the OCC public applications list checked on 2026-12-28.",
     "US_ISSUER_APPLICATION_LISTED": "U.S. issuer. A GENIUS Act application from this issuer appears on the OCC public list.",
     "US_ISSUER_APPROVED": "U.S. issuer. A GENIUS Act permitted-issuer approval appears on the OCC public list.",
     "FOREIGN_ISSUER_PATH": "Issuer is not formed in the United States. Access depends on the foreign-issuer path in Sections 3(b)(2), 8 and 18.",
@@ -208,7 +218,7 @@
         "source_url": "https://www.circle.com/legal/usdc-terms"
       },
       "watchouts": [
-        "Permitted-issuer approval not listed on the OCC public list as of 2026-12-23.",
+        "Permitted-issuer approval not listed on the OCC public list as of 2026-12-28.",
         "Treasury maturity is described as <3 months; the statute uses 93 days or less."
       ]
     },
@@ -304,7 +314,7 @@
         "source_url": null
       },
       "watchouts": [
-        "Permitted-issuer approval not listed on the OCC public list as of 2026-12-23.",
+        "Permitted-issuer approval not listed on the OCC public list as of 2026-12-28.",
         "'Cash equivalents' is not broken out publicly on the page read; Treasury maturity not verified."
       ]
     },
@@ -344,7 +354,7 @@
         "source_url": null
       },
       "watchouts": [
-        "Permitted-issuer approval not listed on the OCC public list as of 2026-12-23.",
+        "Permitted-issuer approval not listed on the OCC public list as of 2026-12-28.",
         "Reserve composition detail not verified."
       ]
     },
@@ -386,7 +396,7 @@
         "source_url": null
       },
       "watchouts": [
-        "Permitted-issuer approval not listed on the OCC public list as of 2026-12-23.",
+        "Permitted-issuer approval not listed on the OCC public list as of 2026-12-28.",
         "Maturity of U.S. government securities held not verified against the 93-day limit."
       ]
     },
@@ -463,7 +473,7 @@
         "source_url": null
       },
       "watchouts": [
-        "Permitted-issuer approval not listed on the OCC public list as of 2026-12-23.",
+        "Permitted-issuer approval not listed on the OCC public list as of 2026-12-28.",
         "Reserve figures read are from June 30, 2026; newer reports were not checked."
       ]
     },
@@ -664,6 +674,103 @@
       "watchouts": [
         "Issuer entity and domicile not verified from a primary source.",
         "Reserve composition not verified."
+      ]
+    },
+    "USDB": {
+      "symbol": "USDB",
+      "name": "USDBridge",
+      "issuer": {
+        "name": "Bridge Building Inc. (BBI)",
+        "formed_in_us": null,
+        "regulator_note": "OCC Corporate Decision #1365 (Feb 12, 2026 preliminary approval) says Bridge Building Inc. (BBI), a subsidiary of Bridge Ventures LLC, issues USDB and is a licensed state money transmitter. BBI stablecoin terms say they apply to all stablecoins issued by Bridge Building Inc. Stripe (Dec 21, 2026) says Bridge National Trust Bank received final OCC approval to operate as a federally chartered national trust bank and that Bridge will move new and existing stablecoin issuance activities to the bank in the coming weeks; no primary source read says that move is complete. The Dec 18, 2026 OCC final approval is a national trust bank charter, not a listed GENIUS Act permitted-issuer approval. Bridge Building Inc.'s state of formation was not verified from the opened primary sources (OCC CD #1365 names Delaware only for the parent, Bridge Ventures LLC; a money-transmitter license and the reserves page saying 'Issued from US' do not establish where BBI was formed), so formed_in_us is null and the issuer path is reported as UNKNOWN.",
+        "sources": [
+          "https://www.occ.gov/topics/charters-and-licensing/interpretations-and-actions/2026/cd1365.pdf",
+          "https://www.bridge.xyz/legal/bridge-stablecoin-terms/bridge-building-inc",
+          "https://stripe.com/newsroom/news/bridge-national-trust-bank-receives-final-occ-approval",
+          "https://reserves.bridge.xyz/usdb",
+          "https://apidocs.bridge.xyz/platform/issuance/usdb"
+        ]
+      },
+      "genius_approval": {
+        "status": "NOT_LISTED_AS_APPROVED",
+        "source_url": "https://www.occ.gov/topics/charters-and-licensing/genius-act/index-genius-act.html"
+      },
+      "reserves": {
+        "as_of": "2026-12-28",
+        "summary": "Bridge reserves page (updated Dec 28, 2026, 4:10 PM UTC): USDB is a dollar-backed stablecoin issued on Bridge, redeemable 1:1 for US dollars; supply 53,180,303 USDB against $53,281,842 reserve assets (100.19% collateralized): cash $9,792,183 (18.4%) and Treasury $43,489,660 (81.6%). The page says Treasuries include money-market funds comprised of T-bill ladders with less than 3-month duration. BBI stablecoin terms: reserve of high-quality liquid assets at least equal to outstanding Bridge Stablecoins, held in segregated accounts, in one or more of: U.S. Treasury bills three months or less from maturity; overnight reverse repurchase agreements fully collateralized by U.S. Treasury bills, notes and/or bonds; U.S. government money-market funds; deposit accounts; tokenized versions of those assets; tokenized assets backed by those assets.",
+        "listed_permitted_categories": [
+          "cash",
+          "Treasuries, including money-market funds comprised of T-bill ladders with less than 3-month duration",
+          "terms: U.S. Treasury bills three months or less from maturity",
+          "terms: overnight reverse repurchase agreements fully collateralized by U.S. Treasuries",
+          "terms: U.S. government money-market funds",
+          "terms: tokenized versions of listed assets"
+        ],
+        "non_listed_categories_reported": [],
+        "screen": "NO_NON_LISTED_CATEGORY_REPORTED",
+        "source_url": "https://reserves.bridge.xyz/usdb"
+      },
+      "reserve_reporting": {
+        "frequency": "Bridge docs: realtime public transparency endpoint for supply, reserves and collateralization; monthly summary reports; quarterly attestations of Bridge-issued stablecoins by an independent accountant, available subject to an additional fee",
+        "source_url": "https://apidocs.bridge.xyz/platform/issuance/reporting-and-transparency"
+      },
+      "yield": {
+        "issuer_pays_holder_yield": false,
+        "note": "BBI stablecoin terms: Bridge Stablecoins are not designed to increase in value, generate returns, or otherwise create profit or gain for you; BBI is entitled to net returns on reserve assets. Bridge docs describe rewards paid to developers/platforms, who may choose to pass them to users.",
+        "source_url": "https://www.bridge.xyz/legal/bridge-stablecoin-terms/bridge-building-inc"
+      },
+      "watchouts": [
+        "Permitted-issuer approval not listed on the OCC public list as of 2026-12-28.",
+        "Bridge National Trust Bank's Dec 18, 2026 OCC final approval is a trust bank charter, not a GENIUS Act permitted-issuer approval; Stripe says issuance moves to the bank in the coming weeks, so the issuer of record may change.",
+        "USDB is a closed-loop stablecoin usable only within Bridge wallets and payment rails (Bridge docs). Whether that affects GENIUS Act treatment is a legal question this check does not decide.",
+        "Terms allow 'deposit accounts' without saying demand deposits, and Treasury bills 'three months or less'; the statute lists deposits withdrawable on request and Treasuries of 93 days or less."
+      ]
+    },
+    "OUSD": {
+      "symbol": "OUSD",
+      "name": "Open USD",
+      "issuer": {
+        "name": "Bridge Building Inc. (BBI)",
+        "formed_in_us": null,
+        "regulator_note": "Open Standard (Dec 21, 2026): OUSD is currently issued by Bridge Building Inc., an independent, US-licensed and registered stablecoin issuer, and OUSD issuance is moving from Bridge to Bridge National Trust Bank in the coming weeks; after migration BNTB will manage OUSD reserves and honor redemption rights. Bridge docs: Bridge is the issuer of OUSD and mints, burns, and holds the reserves. The Dec 18, 2026 OCC final approval of Bridge National Trust Bank is a national trust bank charter, not a listed GENIUS Act permitted-issuer approval. Bridge Building Inc.'s state of formation was not verified from the opened primary sources ('US-licensed and registered' describes licensing, not formation), so formed_in_us is null and the issuer path is reported as UNKNOWN.",
+        "sources": [
+          "https://joinopenstandard.com/blog/BNTB",
+          "https://apidocs.bridge.xyz/overview",
+          "https://joinopenstandard.com/blog/ousd-is-live",
+          "https://www.occ.gov/topics/charters-and-licensing/interpretations-and-actions/2026/cd1365.pdf"
+        ]
+      },
+      "genius_approval": {
+        "status": "NOT_LISTED_AS_APPROVED",
+        "source_url": "https://www.occ.gov/topics/charters-and-licensing/genius-act/index-genius-act.html"
+      },
+      "reserves": {
+        "as_of": "2026-12-28",
+        "summary": "Bridge reserves page for OUSD (updated Dec 28, 2026, 4:10 PM UTC): supply 1,523,958,007 OUSD against $1,525,958,124 reserve assets (100.13% collateralized): cash $177,213,839 (11.6%) and Treasury $1,348,744,285 (88.4%). The page says Treasuries include money-market funds comprised of T-bill ladders with less than 3-month duration. Bridge docs: OUSD is backed 1:1 by US dollar reserves held in short-dated US Treasuries, overnight Treasury repurchase agreements, money market funds, and cash, in a segregated account, at institutions including BNY, BlackRock, and Lead Bank.",
+        "listed_permitted_categories": [
+          "cash",
+          "Treasuries, including money-market funds comprised of T-bill ladders with less than 3-month duration",
+          "short-dated US Treasuries (maturity not stated in docs)",
+          "overnight Treasury repurchase agreements",
+          "money market funds"
+        ],
+        "non_listed_categories_reported": [],
+        "screen": "NO_NON_LISTED_CATEGORY_REPORTED",
+        "source_url": "https://reserves.bridge.xyz/ousd"
+      },
+      "reserve_reporting": {
+        "frequency": "Bridge OUSD reserves page: Bridge issued stablecoin reserves fully disclosed monthly; attestation reports by a Big Four independent third-party accounting firm under AICPA attestation standards (Aug, Sep, Oct 2026 reports linked)",
+        "source_url": "https://reserves.bridge.xyz/ousd"
+      },
+      "yield": {
+        "issuer_pays_holder_yield": false,
+        "note": "Bridge docs: reserve earnings generated by OUSD are passed through to partners, minus a small management fee, rather than being retained by the issuer. BBI stablecoin terms: Bridge Stablecoins are not designed to increase in value, generate returns, or otherwise create profit or gain for you.",
+        "source_url": "https://apidocs.bridge.xyz/overview"
+      },
+      "watchouts": [
+        "Permitted-issuer approval not listed on the OCC public list as of 2026-12-28.",
+        "Bridge National Trust Bank's Dec 18, 2026 OCC final approval is a trust bank charter, not a GENIUS Act permitted-issuer approval; Open Standard says OUSD issuance moves to the bank in the coming weeks, so the issuer of record may change.",
+        "Maturity of 'short-dated US Treasuries' in Bridge docs not verified against the 93-day limit; the reserves page describes T-bill ladders with less than 3-month duration."
       ]
     }
   },

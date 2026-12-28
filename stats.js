@@ -272,9 +272,13 @@ export function installStatsFlush() {
     const onSignal = () => {
         if (shuttingDown) return;
         shuttingDown = true;
-        flushStatsNow()
-            .catch(e => console.error('[stats] shutdown flush failed', e && e.message))
-            .finally(() => process.exit(0));
+        const salesFlush = typeof globalThis.__gw8SalesShutdownFlush === 'function'
+            ? Promise.resolve().then(() => globalThis.__gw8SalesShutdownFlush()).catch(e => console.error('[sales] redis shutdown flush failed', e && e.message))
+            : Promise.resolve();
+        Promise.all([
+            flushStatsNow().catch(e => console.error('[stats] shutdown flush failed', e && e.message)),
+            salesFlush
+        ]).finally(() => process.exit(0));
     };
     process.on('SIGTERM', onSignal);
     process.on('SIGINT', onSignal);

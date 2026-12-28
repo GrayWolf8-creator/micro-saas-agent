@@ -9,18 +9,22 @@
 // "sample" is a free sample. "free" is any other public 2xx.
 //
 // Persistence (no new service, no new secret):
-//   data/sales-counts.json on the instance disk, rewritten atomically, reloaded on boot.
+//   1. Upstash Redis, the same store /api/stats uses (UPSTASH_REDIS_REST_URL + UPSTASH_REDIS_REST_TOKEN,
+//      read by alerts.js). Counts are buffered in memory and appended as deltas about every 5 minutes and
+//      on SIGTERM/SIGINT, one APPEND per dirty UTC day. On boot the stored deltas are read back and merged
+//      with the disk file by taking the larger count per counter, so a wiped disk no longer resets /api/sales.
+//   2. data/sales-counts.json on the instance disk, rewritten atomically, reloaded on boot. Fallback when
+//      Redis is not configured or unreachable.
 //   One stdout line per sale: [gw8-sale] {"v":1,"day","route","surface","event":"paid"}
 //   On SIGTERM/SIGINT (Render sends SIGTERM on deploy): the file is flushed and one
 //   [gw8-sales-snapshot] line carries the aggregate counts.
-// Render free disk is wiped on redeploy and can be wiped when the instance sleeps, so the
-// file is not a database. This process does not read Render logs back. After a wipe,
-// GET /api/sales shows whatever the file still holds plus calls since boot. Older sales
-// remain as [gw8-sale] lines in the Render logs for as long as Render keeps those logs.
+// Render free disk is wiped on redeploy and can be wiped when the instance sleeps, so the file alone is
+// not a database. Redis survives redeploys. Keys expire after about 35 days.
 import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { normalizeTrafficRoute, surfaceOf, utcDate } from './stats.js';
+import { redis, hasRedis } from './alerts.js';
 
 export const SALES_FILE_LABEL = 'data/sales-counts.json';
 export const SALES_RETENTION_DAYS = 35;
@@ -28,6 +32,10 @@ export const SALES_MAX_ROUTES = 500;
 const EVENTS = ['paid', 'pass', 'sample', 'free', 'quotes'];
 const SURFACES = ['x402', 'rapidapi', 'apify', 'public'];
 const SAVE_DELAY_MS = 5000;
+export const SALES_REDIS_PREFIX = 'gw8:sales:';
+export const SALES_REDIS_FLUSH_MS = 5 * 60 * 1000;
+const SALES_REDIS_TTL_SEC = (SALES_RETENTION_DAYS + 1) * 24 * 60 * 60;
+const SALES_REDIS_RETRY_MS = 60 * 1000;
 
 const defaultFile = path.join(path.dirname(fileURLToPath(import.meta.url)), 'data', 'sales-counts.json');
 // Tests pass GW8_SALES_FILE so a paid-path check does not write the shared disk file. Unset in production.
@@ -38,6 +46,14 @@ let dirty = false;
 let loaded = false;
 let saveTimer = null;
 let flushInstalled = false;
+// Redis mirror state.
+let redisLoaded = false;          // stored Redis counts merged into memory
+let redisLoadPromise = null;
+let redisLoadFailedAt = 0;
+let redisPending = new Map();    // day -> Map(route|surface|event -> delta not yet appended)
+let redisInflight = new Map();
+let redisFlushTail = Promise.resolve();
+const redisTtlArmed = new Set();
 
 function emptyCounts() {
     return { paid: 0, pass: 0, sample: 0, free: 0, quotes: 0 };
@@ -137,12 +153,186 @@ function bump(day, route, surface, event) {
     }
     c[event] += 1;
     dirty = true;
+    redisBump(day, route + '|' + surface + '|' + event, 1);
     if (event === 'paid') {
         // Logged before the file write so a failed disk write still leaves the sale in Render logs.
         console.log('[gw8-sale] ' + JSON.stringify({ v: 1, day, route, surface, event: 'paid' }));
         safeSave();
     } else scheduleSave();
     return { day, route, surface, event };
+}
+
+// ---------- Upstash Redis mirror (same store as /api/stats) ----------
+
+function redisBump(day, field, n) {
+    if (!hasRedis() || !(n > 0)) return;
+    let m = redisPending.get(day);
+    if (!m) { m = new Map(); redisPending.set(day, m); }
+    m.set(field, (m.get(field) || 0) + n);
+}
+
+function redisAddBack(day, fields) {
+    let m = redisPending.get(day);
+    if (!m) { m = new Map(); redisPending.set(day, m); }
+    for (const [f, n] of fields) m.set(f, (m.get(f) || 0) + n);
+}
+
+function splitField(field) {
+    const a = field.lastIndexOf('|');
+    const b = field.lastIndexOf('|', a - 1);
+    return [field.slice(0, b), field.slice(b + 1, a), field.slice(a + 1)];
+}
+
+/** Sum the appended delta lines of one day into Map(route|surface|event -> count). */
+function parseRedisDay(raw) {
+    const out = new Map();
+    if (raw == null || raw === '') return out;
+    for (const line of String(raw).split('\n')) {
+        if (!line) continue;
+        let obj;
+        try { obj = JSON.parse(line); } catch { continue; }
+        if (!obj || typeof obj !== 'object' || Array.isArray(obj)) continue;
+        for (const [field, n] of Object.entries(obj)) {
+            const parts = splitField(field);
+            const route = safeRoute(parts[0]);
+            const surface = parts[1];
+            const event = parts[2];
+            if (!route || !SURFACES.includes(surface) || !EVENTS.includes(event)) continue;
+            const key = route + '|' + surface + '|' + event;
+            out.set(key, (out.get(key) || 0) + clampCount(n));
+        }
+    }
+    return out;
+}
+
+function memCount(day, route, surface, event) {
+    const m = days.get(day);
+    const c = m && m.get(mapKey(route, surface));
+    return c ? clampCount(c[event]) : 0;
+}
+
+function memSet(day, route, surface, event, value) {
+    let m = days.get(day);
+    if (!m) { m = new Map(); days.set(day, m); }
+    const k = mapKey(route, surface);
+    let c = m.get(k);
+    if (!c) {
+        if (m.size >= SALES_MAX_ROUTES) { dropped += 1; return; }
+        c = emptyCounts();
+        m.set(k, c);
+    }
+    c[event] = value;
+}
+
+/**
+ * Merge stored Redis counts with what the disk file (plus calls since boot) holds.
+ * Per counter the larger value wins: Redis is ahead when the disk was wiped, the disk is
+ * ahead when Redis was unreachable or a flush was lost. The Redis-behind part is queued
+ * as a delta so Redis catches up on the next flush.
+ */
+function bootDelta(day, field) {
+    let n = 0;
+    for (const src of [redisPending, redisInflight]) {
+        const m = src.get(day);
+        if (m) n += m.get(field) || 0;
+    }
+    return n;
+}
+
+function mergeRedisDay(day, stored) {
+    const seen = new Set();
+    for (const [key, r] of stored) {
+        const [route, surface, event] = splitField(key);
+        seen.add(key);
+        const local = memCount(day, route, surface, event);
+        const sinceBoot = bootDelta(day, key);
+        if (r + sinceBoot > local) memSet(day, route, surface, event, r + sinceBoot);
+        else if (local > r + sinceBoot) redisBump(day, key, local - r - sinceBoot);
+    }
+    const m = days.get(day);
+    if (!m) return;
+    for (const [k, c] of m) {
+        const nl = k.indexOf('\n');
+        const route = k.slice(0, nl);
+        const surface = k.slice(nl + 1);
+        for (const ev of EVENTS) {
+            const field = route + '|' + surface + '|' + ev;
+            if (seen.has(field)) continue;
+            // Not in Redis: whatever the disk holds beyond this boot's own deltas is missing there.
+            const missing = clampCount(c[ev]) - bootDelta(day, field);
+            if (missing > 0) redisBump(day, field, missing);
+        }
+    }
+}
+
+async function loadRedis() {
+    ensureLoaded();
+    const list = recentDays(SALES_RETENTION_DAYS);
+    const got = [];
+    for (const day of list) {
+        got.push([day, parseRedisDay(await redis(['GET', SALES_REDIS_PREFIX + day]))]);
+    }
+    for (const [day, stored] of got) mergeRedisDay(day, stored);
+    prune();
+    redisLoaded = true;
+    dirty = true;
+    console.log('[sales] restored counts from Upstash Redis (' + list.length + ' UTC days checked)');
+}
+
+/** Start or retry the Redis restore. Resolves when done; never throws. */
+export function ensureSalesRedisLoaded() {
+    if (!hasRedis() || redisLoaded) return Promise.resolve();
+    if (redisLoadPromise) return redisLoadPromise;
+    if (redisLoadFailedAt && Date.now() - redisLoadFailedAt < SALES_REDIS_RETRY_MS) return Promise.resolve();
+    redisLoadPromise = loadRedis()
+        .catch(e => {
+            redisLoadFailedAt = Date.now();
+            console.error('[sales] redis restore failed, using disk counts for now', e && e.message);
+        })
+        .finally(() => { redisLoadPromise = null; });
+    return redisLoadPromise;
+}
+
+async function redisFlushBody() {
+    if (!hasRedis()) return { commands: 0 };
+    // Do not append before the stored counts are merged, or the merge could count them twice.
+    if (!redisLoaded) {
+        await ensureSalesRedisLoaded();
+        if (!redisLoaded) return { commands: 0 };
+    }
+    if (!redisPending.size && !redisInflight.size) return { commands: 0 };
+    if (!redisInflight.size) {
+        redisInflight = redisPending;
+        redisPending = new Map();
+    }
+    let commands = 0;
+    for (const [day, fields] of [...redisInflight.entries()]) {
+        const obj = {};
+        for (const [f, n] of fields) if (n > 0) obj[f] = n;
+        if (!Object.keys(obj).length) { redisInflight.delete(day); continue; }
+        const key = SALES_REDIS_PREFIX + day;
+        try {
+            await redis(['APPEND', key, JSON.stringify(obj) + '\n']);
+            commands++;
+            redisInflight.delete(day);
+            if (!redisTtlArmed.has(key)) {
+                try { await redis(['EXPIRE', key, SALES_REDIS_TTL_SEC]); redisTtlArmed.add(key); commands++; }
+                catch (e) { console.error('[sales] redis expire failed', e && e.message); }
+            }
+        } catch (e) {
+            console.error('[sales] redis flush failed, will retry', e && e.message);
+            redisInflight.delete(day);
+            redisAddBack(day, fields);
+        }
+    }
+    return { commands };
+}
+
+/** Append buffered deltas to Redis. Concurrent calls run one after another. */
+export function flushSalesRedisNow() {
+    const run = redisFlushTail.then(redisFlushBody, redisFlushBody);
+    redisFlushTail = run.then(() => {}, () => {});
+    return run;
 }
 
 function serialize() {
@@ -248,14 +438,25 @@ export function installSalesFlush() {
     if (flushInstalled) return;
     flushInstalled = true;
     const timer = setInterval(() => { if (dirty) safeSave(); }, 60000);
+    if (hasRedis()) {
+        ensureSalesRedisLoaded();
+        const rtimer = setInterval(() => {
+            (redisLoaded ? flushSalesRedisNow() : ensureSalesRedisLoaded().then(() => flushSalesRedisNow()))
+                .catch(e => console.error('[sales] redis flush failed', e && e.message));
+        }, SALES_REDIS_FLUSH_MS);
+        if (rtimer.unref) rtimer.unref();
+        // The stats shutdown handler exits the process; let it wait for the sales Redis flush.
+        globalThis.__gw8SalesShutdownFlush = () => flushSalesRedisNow();
+    }
     if (timer.unref) timer.unref();
     const onSignal = () => {
         try { flushSalesNow({ snapshot: true }); }
         catch (e) { console.error('[sales] shutdown flush failed', e && e.message); }
+        flushSalesRedisNow().catch(e => console.error('[sales] redis shutdown flush failed', e && e.message));
     };
     process.on('SIGTERM', onSignal);
     process.on('SIGINT', onSignal);
-    console.log('[sales] counts in', SALES_FILE_LABEL, '+ one [gw8-sale] log line per paid call');
+    console.log('[sales] counts in', SALES_FILE_LABEL, hasRedis() ? '+ Upstash Redis mirror' : '(no Redis configured)', '+ one [gw8-sale] log line per paid call');
 }
 
 export function recordFromResponse(input = {}) {
@@ -369,6 +570,9 @@ export function getSales(daysRequested = 7) {
         retentionDays: SALES_RETENTION_DAYS,
         persistence: {
             file: SALES_FILE_LABEL + ' on the instance disk (about ' + SALES_RETENTION_DAYS + ' UTC days). Reloaded on boot. Render free disk is wiped on redeploy and can be wiped when the instance sleeps.',
+            redis: hasRedis()
+                ? ('Upstash Redis mirror (same store as /api/stats), ' + (redisLoaded ? 'restored on this boot' : 'restore pending or failed; showing disk counts') + '. Survives Render redeploys and sleep. Flushed about every 5 minutes and on shutdown, so a hard crash can drop up to about 5 minutes of counts.')
+                : 'Upstash Redis not configured; counts live on the instance disk only and reset when Render wipes it.',
             log: 'Each sale prints one line: [gw8-sale] {"v":1,"day","route","surface","event":"paid"}. On SIGTERM/SIGINT a [gw8-sales-snapshot] line prints the aggregate counts. Search the Render logs for [gw8-sale]. This endpoint does not read those logs back.',
             privacy: 'Route templates, surfaces, counts, and UTC dates only. No IPs, wallet addresses, headers, query strings, or request bodies.'
         },
@@ -378,9 +582,10 @@ export function getSales(daysRequested = 7) {
 
 /** JSON only. Not an x402 route. The counter skips this path. */
 export function mountSalesReport(app) {
-    app.get('/api/sales', (req, res) => {
+    app.get('/api/sales', async (req, res) => {
         res.set('Cache-Control', 'no-store');
         try {
+            await ensureSalesRedisLoaded();
             return res.json(getSales(req.query && req.query.days));
         } catch (e) {
             console.error('[sales] report failed', e && e.message);
@@ -397,4 +602,10 @@ export function _resetSalesForTests(opts = {}) {
     loaded = !!opts.load;
     if (opts.file) filePath = opts.file;
     if (opts.load) load();
+    redisLoaded = false;
+    redisLoadPromise = null;
+    redisLoadFailedAt = 0;
+    redisPending = new Map();
+    redisInflight = new Map();
+    redisTtlArmed.clear();
 }

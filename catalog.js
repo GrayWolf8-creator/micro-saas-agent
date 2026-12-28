@@ -17,6 +17,8 @@ export const CATEGORIES = [
     [/^\/api\/genius-act\/stablecoins/, 'GENIUS Act stablecoin table: readiness status for covered USD stablecoins'],
     [/^\/api\/genius-act\//, 'GENIUS Act stablecoin check: issuer path, reserves, reporting readiness'],
     [/^\/api\/rails\/route/, 'Which rail: x402 facilitator pick'],
+    [/^\/api\/truck\/carrier/, 'FMCSA carrier lookup: USDOT safety, authority, insurance'],
+    [/^\/api\/truck\/diesel/, 'Diesel price: EIA regional weekly diesel'],
     [/^\/api\/truck\//, 'Truck fuel: EIA diesel surcharge'],
     [/^\/api\/rails/, 'Payment rails: fee + speed comparison'],
     [/^\/api\/pass\//, 'Day pass: 24h paid API access'],

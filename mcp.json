@@ -35,6 +35,8 @@
     "get_payment_rails",
     "get_facilitator_route",
     "get_fuel_surcharge",
+    "get_carrier_lookup",
+    "get_regional_diesel",
     "should_i_pay",
     "check_spend_policy",
     "check_seller_reputation",

@@ -42,6 +42,10 @@ import { getRs } from './rs.js';
 import { getRails, validAmount, RAILS_OUTPUT_SCHEMA, getRailsNowLine } from './rails.js';
 import { getFacilitatorRoute, validRouteQuery, ROUTE_BLURB, ROUTE_TAGS, ROUTE_SERVICE_NAME, ROUTE_EXAMPLE, ROUTE_OUTPUT_SCHEMA } from './facilitators.js';
 import { getFuelSurcharge, validFuelQuery, FUEL_BLURB, FUEL_TAGS, FUEL_SERVICE_NAME, FUEL_EXAMPLE, FUEL_OUTPUT_SCHEMA } from './diesel.js';
+import {
+    getCarrierLookup, validCarrierQuery, CARRIER_PRICE_USD, CARRIER_BLURB, CARRIER_TAGS, CARRIER_SERVICE_NAME, CARRIER_EXAMPLE, CARRIER_OUTPUT_SCHEMA,
+    getDieselRegion, validDieselQuery, DIESEL_LOOKUP_PRICE_USD, DIESEL_LOOKUP_BLURB, DIESEL_LOOKUP_TAGS, DIESEL_LOOKUP_SERVICE_NAME, DIESEL_LOOKUP_EXAMPLE, DIESEL_LOOKUP_OUTPUT_SCHEMA
+} from './lib/truck_lookups.js';
 import { VERDICT_PRICE_USD, DEEP_PRICE_USD, RAILS_ROUTE_PRICE_USD, FUEL_SURCHARGE_PRICE_USD, DAILY_BUNDLE_PRICE_USD, usdAtomic } from './prices.js';
 import { polygonPaymentsEnabled, pathAcceptsPolygon, selectPaymentRequirements, paymentNetwork, USDC_POLYGON, POLYGON_FACILITATOR_URL } from './polygon_pay.js';
 import { solanaPaymentsEnabled, pathAcceptsSolana, refreshSolanaFeePayer, cachedSolanaFeePayer, solanaAccept, payeeUsdcAccountExists, SOLANA_PAYTO, SOLANA_NETWORK, SOLANA_FACILITATOR_URL, USDC_SOLANA } from './solana_pay.js';
@@ -478,6 +482,8 @@ const RAW_PAID = [
     { path: '/api/rails', method: 'get', price: '0.002', summary: 'Cheapest/fastest payment rail right now for a USD amount: Base USDC, XRPL, Tempo, Arc (live fees) vs card (static estimate), with agent-protocol support per rail, with fee USD/%, settlement time and a recommended pick. Optional ?amount=100. $0.002.', query: { amount: { type: 'number', description: 'USD amount, default 100' } } },
     { path: '/api/rails/route', method: 'get', price: RAILS_ROUTE_PRICE_USD, summary: ROUTE_BLURB, query: { chain: { type: 'string', description: 'Mainnet chain. Omit and the route chooses. base, solana, polygon, arbitrum, avalanche, optimism, ethereum, bsc, sei, or worldchain.', example: 'base' }, amount: { type: 'number', description: 'Payment size in USD. Default 1. Under $1 the lowest live facilitator fee wins. At $1 and above, stay on Base unless another chain is cheaper by more than 1% of the payment.', example: 1 } }, ex: '/api/rails/route', responseDescription: 'Paid JSON. recommended is the one facilitator and chain to use, with why. alternatives, fee, settle_time, and status are supporting fields. status is up, down, or unknown.', responseSchema: { type: 'object', properties: { status: { type: 'string' }, signal: ROUTE_OUTPUT_SCHEMA }, required: ['signal'] } },
     { path: '/api/truck/fuel-surcharge', method: 'get', price: FUEL_SURCHARGE_PRICE_USD, summary: FUEL_BLURB, query: { padd: { type: 'string', description: 'us or a PADD: 1, 1A, 1B, 1C, 2, 3, 4 (Rocky Mountain, default), 5.', example: '4' }, base: { type: 'number', description: 'Base diesel price, USD per gallon, 0 to 100.', example: 1.25 }, mpg: { type: 'number', description: 'Miles per gallon, greater than 0 and at most 100.', example: 6 } }, ex: '/api/truck/fuel-surcharge', responseDescription: 'Paid JSON. EIA weekly on-highway diesel, week-over-week change, and per-mile surcharge max(0, current - base) / mpg. Source: U.S. EIA. A failed page read is not settled.', responseSchema: { type: 'object', properties: { status: { type: 'string' }, signal: FUEL_OUTPUT_SCHEMA }, required: ['signal'] } },
+    { path: '/api/truck/carrier', method: 'get', price: CARRIER_PRICE_USD, summary: CARRIER_BLURB, query: { dot: { type: 'string', pattern: '^[0-9]{1,8}$', description: 'USDOT number, 1 to 8 digits. Send dot or mc, not both.', example: '44110' }, mc: { type: 'string', description: 'MC, MX or FF docket, optional prefix, 1 to 8 digits. Send dot or mc, not both.', example: 'MC1515' } } },
+    { path: '/api/truck/diesel', method: 'get', price: DIESEL_LOOKUP_PRICE_USD, summary: DIESEL_LOOKUP_BLURB, query: { padd: { type: 'string', description: 'us or a PADD: 1, 1A, 1B, 1C, 2, 3, 4 (Rocky Mountain, default), 5.', example: '4' } } },
     { path: '/api/value/{symbol}', method: 'get', price: VALUE_PRICES.one, summary: 'Value-capture score for one coin (net supply, holder yield, usage class, burn-versus-held, unlock overhang). $0.015.', params: { symbol: { type: 'string', description: 'Ticker, e.g. BNB' } }, ex: '/api/value/BNB', pathEx: { symbol: 'BNB' } },
     { path: '/api/value', method: 'get', price: VALUE_PRICES.batch, summary: 'Value-capture screen: up to 25 symbols or the whole covered set. Sort score, yield or netSupply90d. $0.03.', query: { symbols: { type: 'string', description: 'Comma-separated tickers, max 25' }, sort: { type: 'string', enum: ['score', 'yield', 'netSupply90d'] }, minScore: { type: 'number', description: '0-100, default 0' } } },
     { path: '/api/value/{symbol}/history', method: 'get', price: VALUE_PRICES.history, summary: 'Weekly value-capture snapshots for one coin, up to 52 weeks. Rule classes are carried forward; yield is recomputed. $0.07.', params: { symbol: { type: 'string', description: 'Ticker, e.g. BNB' } }, query: { weeks: { type: 'integer', description: '1-52, default 12' } }, ex: '/api/value/BNB/history', pathEx: { symbol: 'BNB' } },
@@ -610,6 +616,8 @@ const EXAMPLE_QUERY = {
     '/api/rails': '?amount=100',
     '/api/rails/route': '?chain=base&amount=1',
     '/api/truck/fuel-surcharge': '?padd=4&base=1.25&mpg=6',
+    '/api/truck/carrier': '?dot=44110',
+    '/api/truck/diesel': '?padd=4',
     '/api/govcontracts': '?ticker=PLTR&sector=ai',
     '/api/value': '?symbols=BNB,ETH&sort=score',
     '/api/value/{symbol}/history': '?weeks=12',
@@ -889,6 +897,12 @@ async function buildMcp() {
     await paidTool('get_fuel_surcharge', 'EIA diesel fuel surcharge', '/api/truck/fuel-surcharge', 'GET', FUEL_SURCHARGE_PRICE_USD, FUEL_BLURB, { padd: z.string().optional(), base: z.number().min(0).max(100), mpg: z.number().positive().max(100) },
         a => `/api/truck/fuel-surcharge?padd=${encodeURIComponent(a.padd || '4')}&base=${a.base}&mpg=${a.mpg}`,
         a => getFuelSurcharge({ padd: a.padd, base: a.base, mpg: a.mpg }), a => validFuelQuery({ padd: a.padd, base: a.base, mpg: a.mpg }).error || null);
+    await paidTool('get_carrier_lookup', 'FMCSA carrier lookup: USDOT safety, authority, insurance', '/api/truck/carrier', 'GET', CARRIER_PRICE_USD, CARRIER_BLURB, { dot: z.string().optional().describe('USDOT number, 1-8 digits'), mc: z.string().optional().describe('MC/MX/FF docket, e.g. MC1515') },
+        a => { const p = new URLSearchParams(); if (a.dot) p.set('dot', a.dot); if (a.mc) p.set('mc', a.mc); const qs = p.toString(); return '/api/truck/carrier' + (qs ? '?' + qs : ''); },
+        a => getCarrierLookup({ dot: a.dot, mc: a.mc }), a => validCarrierQuery({ dot: a.dot, mc: a.mc }).error || null);
+    await paidTool('get_regional_diesel', 'EIA weekly regional diesel price', '/api/truck/diesel', 'GET', DIESEL_LOOKUP_PRICE_USD, DIESEL_LOOKUP_BLURB, { padd: z.string().optional().describe('us or PADD 1, 1A, 1B, 1C, 2, 3, 4, 5') },
+        a => `/api/truck/diesel?padd=${encodeURIComponent(a.padd || '4')}`,
+        a => getDieselRegion({ padd: a.padd }), a => validDieselQuery({ padd: a.padd }).error || null);
     const spendSchema = {
         payment: z.object({ amount: z.union([z.string(), z.number()]), currency: z.string(), recipientId: z.string().optional(), recipientDomain: z.string().optional(), merchantCategory: z.string().optional(), chain: z.string().optional(), timestamp: z.string().optional(), agentId: z.string().optional(), memo: z.string().optional() }).passthrough(),
         policy: z.object({}).passthrough().describe('currency, perTxLimit, rollingCap {limit, spentSoFar, windowHours}, allowedCategories, blockedCategories, allowList, denyList, onUnlisted (deny|needs_approval), allowedHours {start, end, timezone, days}, allowedAssets, allowedChains, requireApprovalAbove')
@@ -1714,6 +1728,47 @@ app.get('/api/truck/fuel-surcharge', (req, res) => {
         example: FUEL_EXAMPLE,
         precheck: async (r) => { const bad = validFuelQuery(r.query); return bad.error ? { error: bad.error } : null; },
         deliver: () => getFuelSurcharge(req.query)
+    });
+});
+
+// Keyless FMCSA carrier safety / authority / insurance lookup (staged offline Dec 28, 2026). Public SAFER + data.transportation.gov only.
+app.get('/api/truck/carrier', (req, res) => {
+    const v = validCarrierQuery(req.query);
+    if (v.error && hasPaymentOrPass(req)) return res.status(400).json({ error: v.error, note: 'no payment was taken' });
+    return handleX402Agent(req, res, {
+        url: `${BASE_URL}/api/truck/carrier`, amount: usdAtomic(CARRIER_PRICE_USD), name: CARRIER_SERVICE_NAME,
+        description: CARRIER_BLURB,
+        tags: CARRIER_TAGS,
+        serviceName: CARRIER_SERVICE_NAME,
+        routeTemplate: '/api/truck/carrier',
+        inputProps: {
+            dot: { type: 'string', pattern: '^[0-9]{1,8}$', description: 'USDOT number, 1 to 8 digits. Send dot or mc, not both.', example: '44110' },
+            mc: { type: 'string', description: 'MC, MX or FF docket, optional prefix, 1 to 8 digits. Send dot or mc, not both.', example: 'MC1515' }
+        },
+        outputSchema: CARRIER_OUTPUT_SCHEMA,
+        example: CARRIER_EXAMPLE,
+        precheck: async (r) => { const bad = validCarrierQuery(r.query); return bad.error ? { error: bad.error } : null; },
+        deliver: () => getCarrierLookup(req.query)
+    });
+});
+
+// EIA weekly regional diesel price lookup (staged offline Dec 28, 2026). Reads the same public EIA page as the fuel surcharge; diesel.js unchanged.
+app.get('/api/truck/diesel', (req, res) => {
+    const v = validDieselQuery(req.query);
+    if (v.error && hasPaymentOrPass(req)) return res.status(400).json({ error: v.error, note: 'no payment was taken' });
+    return handleX402Agent(req, res, {
+        url: `${BASE_URL}/api/truck/diesel`, amount: usdAtomic(DIESEL_LOOKUP_PRICE_USD), name: DIESEL_LOOKUP_SERVICE_NAME,
+        description: DIESEL_LOOKUP_BLURB,
+        tags: DIESEL_LOOKUP_TAGS,
+        serviceName: DIESEL_LOOKUP_SERVICE_NAME,
+        routeTemplate: '/api/truck/diesel',
+        inputProps: {
+            padd: { type: 'string', description: 'us or a PADD: 1, 1A, 1B, 1C, 2, 3, 4 (Rocky Mountain, default), 5.', example: '4' }
+        },
+        outputSchema: DIESEL_LOOKUP_OUTPUT_SCHEMA,
+        example: DIESEL_LOOKUP_EXAMPLE,
+        precheck: async (r) => { const bad = validDieselQuery(r.query); return bad.error ? { error: bad.error } : null; },
+        deliver: () => getDieselRegion(req.query)
     });
 });
 

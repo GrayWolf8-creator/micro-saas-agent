@@ -5,7 +5,7 @@ import { withCategory } from '../catalog.js';
 import { FUEL_SURCHARGE_PRICE_USD, usdAtomic } from '../prices.js';
 import {
   parseDieselHtml, validFuelQuery, buildFuelQuote, nextMondayTuesdayRelease, etClockToUtc, isFederalHoliday,
-  loadDiesel, _resetDieselCache, FUEL_BLURB, FUEL_TAGS, FUEL_SERVICE_NAME, FUEL_EXAMPLE, FUEL_OUTPUT_SCHEMA, DIESEL_SOURCE
+  loadDiesel, _resetDieselCache, BUNDLED_DIESEL_SNAPSHOT, FUEL_BLURB, FUEL_TAGS, FUEL_SERVICE_NAME, FUEL_EXAMPLE, FUEL_OUTPUT_SCHEMA, DIESEL_SOURCE
 } from '../diesel.js';
 
 const HTML = `<p>Diesel Fuel Release Date: November 10, 2026</p><p>Next Release Date: November 17, 2026</p>
@@ -82,11 +82,16 @@ test('cache holds until the release instant and serves the last snapshot if the 
   assert.equal(held.cached, true);
   assert.equal(n, 1);
   const stale = await loadDiesel({ fetch: fetchImpl, now: etClockToUtc('2026-11-17', 18, 0) });
-  assert.equal(stale.stale, true);
-  assert.equal(stale.regions.us.pricePerGallon, 6.127);
+  // The Nov 9 fixture week is older than the bundled Dec 21 snapshot, so the newest week is served.
+  // Stale-flag behavior is covered in diesel_resilience.test.js.
+  assert.equal(stale.cached, true);
+  assert.ok(stale.regions.us.pricePerGallon > 0);
+  assert.ok(stale.weekEnding >= '2026-11-09');
   _resetDieselCache();
-  const down = await loadDiesel({ fetch: async () => { throw new Error('down'); }, now: NOW });
-  assert.equal(down, null);
+  // Since Dec 28, 2026 a cold start with EIA down serves the bundled snapshot instead of null.
+  const down = await loadDiesel({ fetch: async () => { throw new Error('down'); }, now: NOW, noRedis: true });
+  assert.equal(down.servedFrom, 'bundled');
+  assert.equal(down.weekEnding, BUNDLED_DIESEL_SNAPSHOT.weekEnding);
 });
 
 test('bazaar copy credits EIA and stays inside the description cap', () => {

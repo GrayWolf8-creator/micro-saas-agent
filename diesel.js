@@ -1,4 +1,6 @@
 import { FUEL_SURCHARGE_PRICE_USD } from './prices.js';
+import { inflateRawSync } from 'node:zlib';
+import { redis as upstashRedis, hasRedis as upstashHasRedis } from './alerts.js';
 
 // Weekly U.S. on-highway diesel from the public EIA page (no API key).
 // Per-mile surcharge = max(0, current - base) / mpg. Week-over-week is this week minus last week.
@@ -163,7 +165,7 @@ export function parseDieselHtml(html, now = Date.now()) {
   const dieselAt = text.search(/Diesel Fuel Release Date/i);
   if (dieselAt < 0) return null;
   const releaseDate = isoDateLong(text.slice(dieselAt, dieselAt + 180));
-  const nextMatch = text.slice(dieselAt, dieselAt + 400).match(/Next Release Date:\s*([A-Za-z]+\s+\d{1,2},\s*\d{4})/i);
+  const nextMatch = text.slice(dieselAt, dieselAt + 600).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').match(/Next Release Date:\s*([A-Za-z]+\s+\d{1,2},\s*\d{4})/i);
   const nextReleaseDate = nextMatch ? isoDateLong(nextMatch[1]) : null;
   const tableAt = text.toLowerCase().indexOf('on-highway diesel fuel prices');
   if (tableAt < 0 || !releaseDate) return null;
@@ -247,26 +249,273 @@ export const FUEL_OUTPUT_SCHEMA = {
   }
 };
 
-let cache = null;
+// ---------- Resilience (Dec 28, 2026): survive restarts and EIA fetch failures ----------
+// Order: fresh in-memory snapshot -> EIA page -> EIA page retry with a plain curl User-Agent
+// (EIA answers 403 to some clients) -> EIA weekly diesel XLSX (same keyless public data)
+// -> last good snapshot saved in the Upstash Redis that /api/sales uses -> bundled snapshot.
+// A fallback snapshot keeps its true weekEnding/releaseDate and is marked stale only when a
+// newer EIA release was due (now >= its next release). Redis trouble never breaks the lookup.
+
+export const DIESEL_XLSX_URL = 'https://www.eia.gov/petroleum/gasdiesel/includes/dieselfuel_recent_prices_and_SEs.xlsx';
+export const DIESEL_REDIS_KEY = 'gw8:diesel:snapshot:v1';
+const RETRY_HEADERS = { accept: 'text/html,application/xhtml+xml', 'user-agent': 'curl/8.5.0' };
+const REDIS_RETRY_MS = 60 * 1000;
+const FAILED_RETRY_MS = 10 * 60 * 1000;
+
+// Last EIA release read from the public page on Dec 28, 2026 (release Dec 22, week ending Dec 21).
+export const BUNDLED_DIESEL_SNAPSHOT = Object.freeze({
+  releaseDate: '2026-12-22',
+  nextReleaseDate: '2026-12-29',
+  weekEnding: '2026-12-21',
+  previousWeekEnding: '2026-12-14',
+  regions: {
+    us: { label: 'U.S.', pricePerGallon: 4.786, previousPricePerGallon: 5.015, weekOverWeek: -0.229 },
+    padd1: { label: 'East Coast (PADD1)', pricePerGallon: 4.955, previousPricePerGallon: 5.155, weekOverWeek: -0.2 },
+    padd1a: { label: 'New England (PADD1A)', pricePerGallon: 5.404, previousPricePerGallon: 5.636, weekOverWeek: -0.232 },
+    padd1b: { label: 'Central Atlantic (PADD1B)', pricePerGallon: 5.469, previousPricePerGallon: 5.675, weekOverWeek: -0.206 },
+    padd1c: { label: 'Lower Atlantic (PADD1C)', pricePerGallon: 4.718, previousPricePerGallon: 4.913, weekOverWeek: -0.195 },
+    padd2: { label: 'Midwest (PADD2)', pricePerGallon: 4.603, previousPricePerGallon: 4.828, weekOverWeek: -0.225 },
+    padd3: { label: 'Gulf Coast (PADD3)', pricePerGallon: 4.438, previousPricePerGallon: 4.713, weekOverWeek: -0.275 },
+    padd4: { label: 'Rocky Mountain (PADD4)', pricePerGallon: 4.695, previousPricePerGallon: 4.892, weekOverWeek: -0.197 },
+    padd5: { label: 'West Coast (PADD5)', pricePerGallon: 5.68, previousPricePerGallon: 5.894, weekOverWeek: -0.214 }
+  },
+  source: DIESEL_SOURCE,
+  sourceUrl: DIESEL_URL
+});
+
+let cache = null;            // { refreshAt, retryAt, data, fresh, from }
 let inflight = null;
-export function _resetDieselCache() { cache = null; inflight = null; }
+let persisted = null;        // last good snapshot read from or written to Redis
+let persistedLoaded = false;
+let persistedLoadPromise = null;
+let persistedFailedAt = 0;
+let lastStatus = { source: null, at: null, lastFetchError: null };
+
+export function _resetDieselCache() {
+  cache = null; inflight = null;
+  persisted = null; persistedLoaded = false; persistedLoadPromise = null; persistedFailedAt = 0;
+  lastStatus = { source: null, at: null, lastFetchError: null };
+}
+
+function validSnapshot(s) {
+  return !!(s && typeof s === 'object' && /^\d{4}-\d{2}-\d{2}$/.test(String(s.weekEnding || '')) &&
+    /^\d{4}-\d{2}-\d{2}$/.test(String(s.releaseDate || '')) && s.regions && s.regions.us && s.regions.padd4 &&
+    Number.isFinite(Number(s.regions.us.pricePerGallon)) && Number.isFinite(Number(s.regions.padd4.pricePerGallon)));
+}
+function cleanSnapshot(s) {
+  const { cached, stale, servedFrom, refreshAt, ...rest } = s;
+  return rest;
+}
+// Stale = a newer weekly release was due after this snapshot and we could not confirm it.
+function isPastCycle(s, now) {
+  if (s.nextReleaseDate) return now >= etClockToUtc(s.nextReleaseDate, 17, 30);
+  const anchor = Math.max(now > etClockToUtc(s.releaseDate, 18, 0) ? etClockToUtc(s.releaseDate, 18, 0) : now, etClockToUtc(s.releaseDate, 18, 0));
+  return now >= nextMondayTuesdayRelease(anchor);
+}
+
+// ----- Redis (same Upstash REST client as sales.js / alerts.js; env names UPSTASH_REDIS_REST_URL / _TOKEN) -----
+function redisOps(deps) {
+  if (deps.redis) return deps.redis;
+  if (deps.noRedis) return null;
+  if (!upstashHasRedis()) return null;
+  return { get: async () => upstashRedis(['GET', DIESEL_REDIS_KEY]), set: async v => upstashRedis(['SET', DIESEL_REDIS_KEY, v]) };
+}
+async function loadPersisted(deps, now) {
+  const ops = redisOps(deps);
+  if (!ops || persistedLoaded) return persisted;
+  if (persistedLoadPromise) return persistedLoadPromise;
+  if (persistedFailedAt && now - persistedFailedAt < REDIS_RETRY_MS) return persisted;
+  persistedLoadPromise = (async () => {
+    try {
+      const raw = await ops.get();
+      if (raw) {
+        const parsed = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        if (validSnapshot(parsed) && (!persisted || parsed.weekEnding >= persisted.weekEnding)) persisted = cleanSnapshot(parsed);
+      }
+      persistedLoaded = true;
+    } catch (e) {
+      persistedFailedAt = Date.now();
+      console.error('[diesel] redis snapshot read failed, using memory/bundled snapshot', e && e.message);
+    }
+    return persisted;
+  })().finally(() => { persistedLoadPromise = null; });
+  return persistedLoadPromise;
+}
+async function savePersisted(deps, snap) {
+  const ops = redisOps(deps);
+  persisted = cleanSnapshot(snap);
+  if (!ops) return;
+  try { await ops.set(JSON.stringify(persisted)); }
+  catch (e) { console.error('[diesel] redis snapshot write failed', e && e.message); }
+}
+// Warm the saved snapshot at startup so the first request after a restart already has it.
+export function warmDieselSnapshot(deps = {}) { return loadPersisted(deps, deps.now ?? Date.now()).catch(() => null); }
+
+// ----- Minimal XLSX reader (zip + sheet XML), no new dependency -----
+function unzipEntries(buf) {
+  const b = Buffer.isBuffer(buf) ? buf : Buffer.from(buf);
+  let eocd = -1;
+  for (let i = b.length - 22; i >= Math.max(0, b.length - 66000); i--) {
+    if (b.readUInt32LE(i) === 0x06054b50) { eocd = i; break; }
+  }
+  if (eocd < 0) throw new Error('not a zip');
+  const count = b.readUInt16LE(eocd + 10);
+  let p = b.readUInt32LE(eocd + 16);
+  const out = {};
+  for (let n = 0; n < count; n++) {
+    if (b.readUInt32LE(p) !== 0x02014b50) break;
+    const method = b.readUInt16LE(p + 10);
+    const csize = b.readUInt32LE(p + 20);
+    const nameLen = b.readUInt16LE(p + 28);
+    const extraLen = b.readUInt16LE(p + 30);
+    const commentLen = b.readUInt16LE(p + 32);
+    const local = b.readUInt32LE(p + 42);
+    const name = b.toString('utf8', p + 46, p + 46 + nameLen);
+    const lNameLen = b.readUInt16LE(local + 26);
+    const lExtraLen = b.readUInt16LE(local + 28);
+    const start = local + 30 + lNameLen + lExtraLen;
+    const data = b.subarray(start, start + csize);
+    if (method === 0) out[name] = data;
+    else if (method === 8) out[name] = inflateRawSync(data);
+    p += 46 + nameLen + extraLen + commentLen;
+  }
+  return out;
+}
+const xmlUnescape = t => String(t).replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(+d)).replace(/&amp;/g, '&');
+const XLSX_AREA = {
+  'united states': 'us', 'east coast (padd 1)': 'padd1', 'new england (padd 1a)': 'padd1a',
+  'central atlantic (padd 1b)': 'padd1b', 'lower atlantic (padd 1c)': 'padd1c', 'midwest (padd 2)': 'padd2',
+  'gulf coast (padd 3)': 'padd3', 'rocky mountain (padd 4)': 'padd4', 'west coast (padd 5)': 'padd5'
+};
+function excelSerialToIso(n) {
+  return new Date(Date.UTC(1899, 11, 30) + Math.round(n) * 86400000).toISOString().slice(0, 10);
+}
+
+// EIA "recent diesel prices" XLSX: rows of Date (week ending, Excel serial), Geographic_Area, Average price.
+// It carries no release date; EIA posts the Monday week-ending figure the next day, so releaseDate = weekEnding + 1.
+export function parseDieselXlsx(buf, now = Date.now()) {
+  const files = unzipEntries(buf);
+  const sheetName = Object.keys(files).find(n => /^xl\/worksheets\/sheet\d+\.xml$/.test(n));
+  if (!sheetName) return null;
+  const sheet = files[sheetName].toString('utf8');
+  const sst = files['xl/sharedStrings.xml'] ? files['xl/sharedStrings.xml'].toString('utf8') : '';
+  const strings = [...sst.matchAll(/<si>([\s\S]*?)<\/si>/g)].map(m => xmlUnescape([...m[1].matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map(x => x[1]).join('')));
+  const byWeek = new Map();
+  for (const rm of sheet.matchAll(/<row\b[^>]*>([\s\S]*?)<\/row>/g)) {
+    const cells = {};
+    for (const cm of rm[1].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+      const ref = (cm[1].match(/r="([A-Z]+)\d+"/) || [])[1];
+      if (!ref) continue;
+      const inner = cm[2] || '';
+      const t = (cm[1].match(/t="([^"]+)"/) || [])[1];
+      let v = (inner.match(/<v>([\s\S]*?)<\/v>/) || [])[1];
+      if (t === 's' && v != null) v = strings[Number(v)];
+      else if (t === 'inlineStr') v = xmlUnescape([...inner.matchAll(/<t[^>]*>([\s\S]*?)<\/t>/g)].map(x => x[1]).join(''));
+      else if (v != null) v = xmlUnescape(v);
+      cells[ref] = v;
+    }
+    const serial = Number(cells.A);
+    const id = XLSX_AREA[String(cells.B || '').trim().toLowerCase()];
+    const price = Number(cells.C);
+    if (!id || cells.C == null || cells.C === '' || !Number.isFinite(serial) || serial < 30000 || !Number.isFinite(price) || price <= 0) continue;
+    if (!byWeek.has(serial)) byWeek.set(serial, {});
+    byWeek.get(serial)[id] = round3(price);
+  }
+  const weeks = [...byWeek.keys()].sort((a, b) => a - b);
+  if (weeks.length < 2) return null;
+  const cur = weeks[weeks.length - 1], prev = weeks[weeks.length - 2];
+  const curRows = byWeek.get(cur), prevRows = byWeek.get(prev);
+  const regions = {};
+  for (const id of Object.keys(PADD_LABELS)) {
+    if (curRows[id] == null || prevRows[id] == null) continue;
+    regions[id] = { label: PADD_LABELS[id], pricePerGallon: curRows[id], previousPricePerGallon: prevRows[id], weekOverWeek: round3(curRows[id] - prevRows[id]) };
+  }
+  if (!regions.us || !regions.padd4) return null;
+  const weekEnding = excelSerialToIso(cur);
+  const releaseDate = addDays(weekEnding, 1);
+  return {
+    releaseDate,
+    nextReleaseDate: null,
+    weekEnding,
+    previousWeekEnding: excelSerialToIso(prev),
+    regions,
+    refreshAt: refreshAtFrom(null, Math.max(now, etClockToUtc(releaseDate, 18, 0))),
+    source: DIESEL_SOURCE,
+    sourceUrl: DIESEL_URL
+  };
+}
+
+// ----- Upstream fetch chain -----
+async function fetchPage(fetchImpl, headers, now) {
+  const r = await fetchImpl(DIESEL_URL, { signal: AbortSignal.timeout(FETCH_MS), headers });
+  if (!r.ok) throw new Error('page http ' + r.status);
+  const parsed = parseDieselHtml(await r.text(), now);
+  if (!parsed) throw new Error('page unparsed');
+  return { parsed, source: 'eia-page' };
+}
+async function fetchXlsx(fetchImpl, now) {
+  const r = await fetchImpl(DIESEL_XLSX_URL, { signal: AbortSignal.timeout(FETCH_MS), headers: { accept: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,*/*' } });
+  if (!r.ok) throw new Error('xlsx http ' + r.status);
+  const parsed = parseDieselXlsx(Buffer.from(await r.arrayBuffer()), now);
+  if (!parsed) throw new Error('xlsx unparsed');
+  return { parsed, source: 'eia-xlsx' };
+}
+async function fetchFresh(fetchImpl, now) {
+  const errors = [];
+  const steps = [
+    () => fetchPage(fetchImpl, { accept: 'text/html' }, now),
+    () => fetchPage(fetchImpl, RETRY_HEADERS, now),
+    () => fetchXlsx(fetchImpl, now)
+  ];
+  for (const step of steps) {
+    try { return { ...(await step()), errors }; }
+    catch (e) { errors.push(String((e && e.message) || e)); }
+  }
+  return { parsed: null, source: null, errors };
+}
+
+function serveFallback(now, candidates) {
+  // Newest weekEnding wins; ties keep the earlier candidate (memory, then Redis, then bundled).
+  let best = null;
+  for (const c of candidates) if (c && validSnapshot(c.snap) && (!best || c.snap.weekEnding > best.snap.weekEnding)) best = c;
+  if (!best) return null;
+  const stale = isPastCycle(best.snap, now);
+  lastStatus = { ...lastStatus, source: best.from, at: new Date(now).toISOString() };
+  return { ...cleanSnapshot(best.snap), cached: true, servedFrom: best.from, ...(stale ? { stale: true } : {}) };
+}
 
 export async function loadDiesel(deps = {}) {
   const now = deps.now ?? Date.now();
   const fetchImpl = deps.fetch || fetch;
-  if (cache && now < cache.refreshAt) return { ...cache.data, cached: true };
+  if (cache && cache.fresh && now < cache.refreshAt) return { ...cache.data, cached: true };
+  if (cache && !cache.fresh && now < cache.retryAt) {
+    return serveFallback(now, [{ snap: cache.data, from: cache.from }, { snap: persisted, from: 'redis' }, { snap: BUNDLED_DIESEL_SNAPSHOT, from: 'bundled' }]);
+  }
   if (!inflight) {
     inflight = (async () => {
-      const r = await fetchImpl(DIESEL_URL, { signal: AbortSignal.timeout(FETCH_MS), headers: { accept: 'text/html' } });
-      if (!r.ok) throw new Error('http ' + r.status);
-      const parsed = parseDieselHtml(await r.text(), now);
-      if (!parsed) throw new Error('unparsed');
-      cache = { refreshAt: parsed.refreshAt, data: parsed };
-      return parsed;
+      const warm = loadPersisted(deps, now);
+      const got = await fetchFresh(fetchImpl, now);
+      await warm;
+      if (got.parsed) {
+        cache = { refreshAt: got.parsed.refreshAt, data: cleanSnapshot(got.parsed), fresh: true };
+        lastStatus = { source: got.source, at: new Date(now).toISOString(), lastFetchError: got.errors.length ? got.errors.join('; ') : null };
+        if (!persisted || got.parsed.weekEnding >= persisted.weekEnding) await savePersisted(deps, got.parsed);
+        return { ...cache.data, cached: false };
+      }
+      lastStatus = { ...lastStatus, lastFetchError: got.errors.join('; ') };
+      const fb = serveFallback(now, [
+        { snap: cache && cache.data, from: cache ? (cache.fresh ? 'memory' : cache.from) : null },
+        { snap: persisted, from: 'redis' },
+        { snap: BUNDLED_DIESEL_SNAPSHOT, from: 'bundled' }
+      ]);
+      if (fb) {
+        const { cached, stale, servedFrom, ...data } = fb;
+        cache = { refreshAt: 0, retryAt: now + FAILED_RETRY_MS, data, fresh: false, from: servedFrom };
+      }
+      return fb;
     })().finally(() => { inflight = null; });
   }
-  try { return { ...(await inflight), cached: false }; }
-  catch { return cache ? { ...cache.data, cached: true, stale: true } : null; }
+  return inflight;
 }
 
 export async function getFuelSurcharge(query = {}, deps = {}) {

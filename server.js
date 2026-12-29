@@ -41,6 +41,7 @@ import { getRules, getRulesStatus } from './rules.js';
 import { getRs } from './rs.js';
 import { getRails, validAmount, RAILS_OUTPUT_SCHEMA, getRailsNowLine } from './rails.js';
 import { getFacilitatorRoute, validRouteQuery, ROUTE_BLURB, ROUTE_TAGS, ROUTE_SERVICE_NAME, ROUTE_EXAMPLE, ROUTE_OUTPUT_SCHEMA } from './facilitators.js';
+import { warmDieselSnapshot } from './diesel.js';
 import { getFuelSurcharge, validFuelQuery, FUEL_BLURB, FUEL_TAGS, FUEL_SERVICE_NAME, FUEL_EXAMPLE, FUEL_OUTPUT_SCHEMA } from './diesel.js';
 import {
     getCarrierLookup, validCarrierQuery, CARRIER_PRICE_USD, CARRIER_BLURB, CARRIER_TAGS, CARRIER_SERVICE_NAME, CARRIER_EXAMPLE, CARRIER_OUTPUT_SCHEMA,
@@ -1982,6 +1983,8 @@ initMcpPayments({ facilitatorUrl: CDP_FACILITATOR_URL, payTo: VAULT_ADDRESS, ass
 startBriefPrewarm();
 // gov fix Dec 23: background warm of the gov-contract cache (skipped when NODE_ENV=test or GOV_PREWARM=off).
 startGovPrewarm();
+// Diesel snapshot: restore the last good EIA snapshot from Redis in the background (skipped in tests).
+if (process.env.NODE_ENV !== 'test') warmDieselSnapshot();
 app.listen(PORT, () => {
     console.log(`GW8 Capital x402 v2 Gateway online on port ${PORT}`);
 });

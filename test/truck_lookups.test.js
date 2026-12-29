@@ -299,9 +299,12 @@ test('regional diesel: region, week-over-week, gap vs U.S., all regions; invalid
   assert.equal(def.padd, 'padd4');
   assert.equal((await getDieselRegion({ padd: '6' }, { fetch: fakeFetch() })).http, 400);
   _resetDieselCache();
+  // Since Dec 28, 2026 an EIA outage serves the saved/bundled snapshot (marked stale once a newer release was due).
   const down = await getDieselRegion({ padd: '4' }, { fetch: fakeFetch({ eia: resp('nope', 503) }) });
-  assert.equal(down.http, 503);
-  assert.equal(down.sourceStatus.status, 'unavailable');
+  assert.equal(down.http, undefined);
+  assert.equal(down.status, 'ok');
+  assert.equal(down.cached, true);
+  assert.ok(down.pricePerGallon > 0);
   _resetDieselCache();
   const missing = await getDieselRegion({ padd: '5' }, { fetch: fakeFetch() });
   assert.equal(missing.status, 'unavailable');

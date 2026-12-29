@@ -20,6 +20,10 @@ POST /api/pass/day ($1.00) = 24h of every paid data endpoint via X-GW8-Pass (fai
 - GET /api/gatekeeper/example — free static sample (`sample_not_live: true`) of the pre-trade gatekeeper ($0.02): verdict PASS, WARN, or BLOCK. Not a live check.
 - GET /api/genius-act/example — free static sample of the GENIUS Act stablecoin readiness check ($0.01) and table ($0.005). Not a live lookup. Free web checker: /genius-act.
 - GET /api/landmine/example — free static sample of the Crypto Landmine verdict ($0.01) and unlock cliff calendar ($0.005). Not a live lookup.
+- GET /api/regime/example — free static example of the paid regime JSON ($0.01): asOf, score, outOf, and the four checks. Not a live read.
+- GET /api/honeypot-deep/example — free static example of the paid deep honeypot JSON ($0.03). Same example at GET /api/verdict-deep/example. Not a live lookup.
+- GET /api/truck/fuel-surcharge/example — free static example of the paid EIA fuel surcharge JSON ($0.005), fixed EIA week. Not the current week.
+- GET /api/pay/should-i-pay/example — free static example of the paid should-i-pay JSON ($0.02), including an unsigned example receipt. Not a check of any seller.
 - GET /api/sample — delayed BTC-only sample (BTC WaveTrend from the closed 4h bar before the latest, with delayed and asOf). Points at GET /api/brief ($0.02).
 - GET /agents.md — agent guide. GET /llms.txt — this file. GET /openapi.json — OpenAPI. GET /.well-known/x402 — resource fan-out with every paid route. GET /.well-known/agent.json — A2A agent card.
 - GET /pay.html — human wallet pay page (mobile-friendly).

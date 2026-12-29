@@ -57,6 +57,7 @@ import { funnel, dayPassNote, receiptHeaders, receiptKeyInfo, replayKey, once, T
 import { withVerification, verifiedAnswerQuoteExtras } from './verified_answer.js'; // N1 offline prototype
 import { getValueSymbol, getValueBatch, getValueHistory, getValueStatus, parseValueQuery, parseWeeks, findCoin, VALUE_PRICES } from './value.js';
 import { getGrowthOne, getGrowthList, getGrowthHistory, getGrowthStatus, parseGrowthQuery, findGrowth, GROWTH_PRICES } from './growth.js';
+import { PREVIEW_PATHS, PREVIEW_CACHE_CONTROL, regimeExampleBody, deepExampleBody, fuelExampleBody, shouldIPayExampleBody, previewFreeExample } from './previews.js';
 import { isSampleQuery, topQuotedPaid, precheckSample, buildRouteSample, takeSample, requestIp } from './sample.js';
 import { payerFrom } from './buyers.js';
 import { checkSpend, validateSpend, SPEND_PLAN } from './spend.js';
@@ -81,11 +82,11 @@ function withSeeAlso(out, seeAlso) {
 
 // Version B packaging: signing is on (Ed25519). Exact lede for OpenAPI, MCP, and docs.
 // The x402 resource.description cap is 500 characters, so the 402 challenge uses the same copy trimmed to fit.
-const SHOULD_I_PAY_COPY = '[Payment decision: may this agent pay, plus a signed audit record] May this agent pay this seller, under the buyer\'s rules? One call runs the spend-policy check and the x402 seller reputation check and returns one verdict (pay / dont_pay / ask_human), the reasons, both sub-results, and a signed audit record (Ed25519 decisionReceipt plus X-GW8-Receipt / X-GW8-Receipt-Signature). Verify free at POST /api/receipt/verify; public key at GET /.well-known/gw8-receipt-key (`enabled` should be true). Deterministic; stateless; never pays anyone. Free when the seller data source is down. $0.02.';
+const SHOULD_I_PAY_COPY = '[Payment decision: may this agent pay, plus a signed audit record] May this agent pay this seller, under the buyer\'s rules? One call runs the spend-policy check and the x402 seller reputation check and returns one verdict (pay / dont_pay / ask_human), the reasons, both sub-results, and a signed audit record (Ed25519 decisionReceipt plus X-GW8-Receipt / X-GW8-Receipt-Signature). Verify free at POST /api/receipt/verify; public key at GET /.well-known/gw8-receipt-key (`enabled` should be true). Deterministic; stateless; never pays anyone. Free when the seller data source is down. Free example: GET /api/pay/should-i-pay/example. $0.02.';
 const SPEND_CHECK_COPY = '[Spend policy: agent payment rules check, plus a signed audit record] Check one proposed payment against the buyer\'s rules (per-tx limit, rolling cap with spent-so-far, categories, allow/deny lists, hours+timezone, assets/chains, human-approval threshold). Returns allow / deny / needs_approval, which rules fired, and a signed audit record (decisionReceipt). Verify free at POST /api/receipt/verify; public key at GET /.well-known/gw8-receipt-key (`enabled` should be true). Stateless, deterministic; not custody; does not move money. $0.02.';
 const SELLER_REPUTATION_COPY = '[Seller reputation: x402 seller risk check, plus a signed audit record] Before paying an x402 seller, POST its Base wallet and/or its endpoint URL. Returns a 0-100 score, verdict trusted / caution / avoid / unknown, components, reasons, and a signed audit record (reputationReceipt). Verify free at POST /api/receipt/verify; public key at GET /.well-known/gw8-receipt-key (`enabled` should be true). Heuristic, not a guarantee. $0.01. Free first: GET /api/seller/reputation/status.';
 const RECEIPT_VERIFY_COPY = 'Free: verify a paid-call receipt. It verifies the Ed25519 signature. Public key at GET /.well-known/gw8-receipt-key. Body {payload, signature, data?} or {receipt, data?}.';
-const SHOULD_I_PAY_CHALLENGE = '[Payment decision: may this agent pay, plus a signed audit record] May this agent pay this seller, under the buyer\'s rules? One call runs the spend-policy check and the x402 seller reputation check and returns one verdict (pay / dont_pay / ask_human), reasons, sub-results, and a signed audit record (Ed25519 decisionReceipt plus X-GW8-Receipt / X-GW8-Receipt-Signature). Verify free at POST /api/receipt/verify; public key at GET /.well-known/gw8-receipt-key. Free when seller data is down. $0.02.';
+const SHOULD_I_PAY_CHALLENGE = '[Payment decision: may this agent pay, plus a signed audit record] May this agent pay this seller, under the buyer\'s rules? One call runs the spend-policy check and the x402 seller reputation check and returns one verdict (pay / dont_pay / ask_human), reasons, sub-results, and a signed audit record (Ed25519 decisionReceipt). Verify free at POST /api/receipt/verify. Free when seller data is down. Free example: GET /api/pay/should-i-pay/example. $0.02.';
 const SPEND_CHECK_CHALLENGE = '[Spend policy: agent payment rules check, plus a signed audit record] Check one proposed payment against the buyer\'s rules (per-tx limit, rolling cap with spent-so-far, categories, allow/deny lists, hours+timezone, assets/chains, human-approval threshold). Returns allow / deny / needs_approval, which rules fired, and a signed audit record (decisionReceipt). Verify free at POST /api/receipt/verify; public key at GET /.well-known/gw8-receipt-key. Stateless, deterministic; moves no money. $0.02.';
 
 const app = express();
@@ -468,7 +469,7 @@ function discoveryFanout() {
 const RAW_PAID = [
     { path: '/api/agent', method: 'post', price: '0.02', summary: 'Crypto market regime (Stage 1 score 0-4) plus WaveTrend band dots on 66 Kraken 4h pairs. One-shot risk-on or risk-off scan. $0.02.', bodyEx: 'empty' },
     { path: '/api/history', method: 'get', price: '0.05', summary: 'Simulated 90-day WaveTrend band-dot hit-rate backtest (+4h/+24h/+3d). Optional ?pair=BTC. Past performance is not indicative of future results. $0.05.', query: { pair: { type: 'string', description: 'Optional coin symbol, e.g. BTC' } } },
-    { path: '/api/regime', method: 'get', price: '0.01', summary: 'Crypto market regime check, risk-on or risk-off, for agents gating other crypto calls. Input: none. Returns asOf, score 0-4 (checks passed), outOf 4, and checks etfInflows, btcQuietSupport, altsNotFreefall, noGreedChase, each with status (pass/fail/unknown), detail, rule. Cached up to 10 min. $0.01 USDC. Signal only, not financial advice.' },
+    { path: '/api/regime', method: 'get', price: '0.01', summary: 'Crypto market regime check, risk-on or risk-off, for agents gating other crypto calls. Input: none. Returns asOf, score 0-4 (checks passed), outOf 4, and checks etfInflows, btcQuietSupport, altsNotFreefall, noGreedChase, each with status (pass/fail/unknown), detail, rule. Cached up to 10 min. Free example: GET /api/regime/example. $0.01 USDC. Signal only, not financial advice.' },
     { path: '/api/dots', method: 'get', price: '0.01', summary: 'WaveTrend oversold and overbought band dots across 66 Kraken 4h USD pairs. $0.01.' },
     { path: '/api/coin/{symbol}', method: 'get', price: '0.002', summary: 'WaveTrend 4h snapshot for one Kraken USD coin (cheapest call). $0.002.', pathParam: true, ex: '/api/coin/BTC', pathEx: { symbol: 'BTC' } },
     { path: '/api/verdict/{chain}/{address}', method: 'get', price: VERDICT_PRICE_USD, summary: VERDICT_BLURB, params: { chain: { type: 'string', enum: Object.keys(VERDICT_CHAINS), description: 'Chain for a honeypot check: token safety, token security, rug pull, scam token, or contract risk' }, address: { type: 'string', description: 'Token contract (0x and 40 hex) or Solana mint (base58) to honeypot-check for rug pull, scam token, and contract risk' } }, query: { fresh: { type: 'string', enum: ['0', '1'], description: '1 re-reads GoPlus and DexScreener for this honeypot check. 0 uses the 10-minute cache.' } }, ex: '/api/verdict/base/0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913', pathEx: { chain: 'base', address: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913' }, responseDescription: 'Paid JSON. The screen is in signal: verdict CLEAR, CAUTION, AVOID, or UNKNOWN, with score, reasons, unknowns, sources, and freshness. Settled only after that screen is ready. A failed lookup is not settled.', responseSchema: { type: 'object', properties: { status: { type: 'string' }, signal: VERDICT_OUTPUT_SCHEMA }, required: ['signal'] } },
@@ -1228,12 +1229,15 @@ app.get('/api/history', (req, res) => {
         deliver: () => getHistory(pair)
     });
 });
+// Free static example of the paid regime JSON (quote-to-paid conversion, staged offline Dec 28, 2026). No upstream call.
+app.get(PREVIEW_PATHS.regime, (req, res) => res.set('Cache-Control', PREVIEW_CACHE_CONTROL).json({ ...regimeExampleBody(), url: BASE_URL + PREVIEW_PATHS.regime }));
 app.get('/api/regime', (req, res) => handleX402Agent(req, res, {
     url: `${BASE_URL}/api/regime`, amount: "10000", name: "GW8 Stage 1 Crypto Regime Check (detail)",
-    description: "Crypto market regime check, risk-on or risk-off, for agents gating other crypto calls. Input: none. Returns asOf, score 0-4 (checks passed), outOf 4, and checks etfInflows, btcQuietSupport, altsNotFreefall, noGreedChase, each with status (pass/fail/unknown), detail, rule. Cached up to 10 min. $0.01 USDC. Signal only, not financial advice.",
+    description: "Crypto market regime check, risk-on or risk-off, for agents gating other crypto calls. Input: none. Returns asOf, score 0-4 (checks passed), outOf 4, and checks etfInflows, btcQuietSupport, altsNotFreefall, noGreedChase, each with status (pass/fail/unknown), detail, rule. Cached up to 10 min. Free example: GET /api/regime/example. $0.01 USDC. Signal only, not financial advice.",
     tags: ["crypto market regime", "market regime", "risk-on", "fear and greed", "btc etf"],
     serviceName: "GW8 Crypto Market Regime",
     example: { score: 3, outOf: 4, checks: { btcQuietSupport: { status: "pass", detail: { pctAboveLow: 2.1, avgRange3dPct: 2.4 }, rule: "BTC within quiet band above 20d low" } } },
+    freeExample: previewFreeExample.regime(),
     deliver: getRegime
 }));
 // Proposal 26 (x402dash): its listing checker only sends GET, so POST-only paid routes never got listed.
@@ -1493,6 +1497,8 @@ function sendVerdictChallenge(req, res) {
 }
 app.get('/api/verdict/:chain/:address', sendVerdictChallenge);
 app.get('/api/honeypot/:chain/:address', sendVerdictChallenge);
+// Free static example of the paid deep honeypot JSON. One segment, so it never matches /:chain/:address.
+app.get([PREVIEW_PATHS.deep, PREVIEW_PATHS.deepAlias], (req, res) => res.set('Cache-Control', PREVIEW_CACHE_CONTROL).json({ ...deepExampleBody(), url: BASE_URL + req.path }));
 function sendDeepChallenge(req, res) {
     const alias = String(req.path || '').startsWith('/api/honeypot-deep/');
     const root = alias ? '/api/honeypot-deep' : '/api/verdict-deep';
@@ -1512,6 +1518,7 @@ function sendDeepChallenge(req, res) {
         inputProps: FRESH_QUERY,
         outputSchema: DEEP_OUTPUT_SCHEMA,
         example: DEEP_EXAMPLE,
+        freeExample: previewFreeExample.deep(),
         precheck: async () => bad ? { error: bad } : null,
         deliver: () => getDeepVerdict(chain, address, { fresh }).catch(() => ({ error: 'upstream data unavailable, retry shortly', http: 503 }))
     });
@@ -1710,6 +1717,8 @@ app.get('/api/rails/route', (req, res) => {
 });
 
 // EIA weekly on-highway diesel and a per-mile surcharge. Public page, no API key.
+// Free static example (fixed EIA week). Does not read EIA.
+app.get(PREVIEW_PATHS.fuel, (req, res) => res.set('Cache-Control', PREVIEW_CACHE_CONTROL).json({ ...fuelExampleBody(), url: BASE_URL + PREVIEW_PATHS.fuel }));
 app.get('/api/truck/fuel-surcharge', (req, res) => {
     const v = validFuelQuery(req.query);
     if (v.error && hasPaymentOrPass(req)) return res.status(400).json({ error: v.error, note: 'no payment was taken' });
@@ -1726,6 +1735,7 @@ app.get('/api/truck/fuel-surcharge', (req, res) => {
         },
         outputSchema: FUEL_OUTPUT_SCHEMA,
         example: FUEL_EXAMPLE,
+        freeExample: previewFreeExample.fuel(),
         precheck: async (r) => { const bad = validFuelQuery(r.query); return bad.error ? { error: bad.error } : null; },
         deliver: () => getFuelSurcharge(req.query)
     });
@@ -1838,10 +1848,13 @@ const payDecisionProduct = (req) => ({
     bodyRequired: ["payment", "policy", "seller"],
     example: { engine: "gw8-should-i-pay/1", verdict: "ask_human", reasons: [{ source: "seller_reputation", action: "ask_human", detail: "seller verdict caution (score 58) -> ask_human" }], spend: { decision: "allow" }, seller: { verdict: "caution", score: 58 }, decisionReceipt: { endpoint: "POST /api/pay/should-i-pay", accessType: "PAY_DECISION", query: { verdict: "ask_human", spendDecision: "allow", sellerVerdict: "caution", sellerScore: 58, requestSha256: "…" }, signed: true, alg: "Ed25519", verify_url: "https://micro-saas-agent.onrender.com/api/receipt/verify" } },
     precheck: async (r) => { const v = validatePayDecision(r.body); return v.error ? { error: v.error } : null; },
+    freeExample: previewFreeExample.shouldIPay(),
     deliver: async () => checkShouldIPay(req.body)
 });
 app.post('/api/pay/should-i-pay', (req, res) => handleX402Agent(req, res, payDecisionProduct(req)));
 quoteOnlyGet('/api/pay/should-i-pay', payDecisionProduct);
+// Free static example of the paid should-i-pay JSON. GET only, free, never a quote.
+app.get(PREVIEW_PATHS.shouldIPay, (req, res) => res.set('Cache-Control', PREVIEW_CACHE_CONTROL).json({ ...shouldIPayExampleBody(), url: BASE_URL + PREVIEW_PATHS.shouldIPay }));
 
 app.get('/api/value/status', async (req, res) => {
     try { res.json(await getValueStatus()); }

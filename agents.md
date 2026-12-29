@@ -119,4 +119,4 @@ Example output (`/api/coin/BTC`, inside `signal`): `{"asOf":"…","name":"BTC","
 Pass, weekly and alerts routes are not featured here. They stay live at their own prices; see the paid table above or `/openapi.json`.
 
 ## Free
-`/api/brief/teaser` is today's regime only. `/api/sample` is a delayed BTC-only sample. Also free: `/api/seller/reputation/status`, `/track`, `/api/stats`, `/api/traffic`, `/api/sales`, `/api/proof/pubkey`, `/api/receipt/verify`, `/llms.txt`, `/openapi.json`, `/.well-known/x402`, `/.well-known/agent.json`, `/.well-known/agent-card.json`.
+`/api/brief/teaser` is today's regime only. `/api/sample` is a delayed BTC-only sample. Also free: `/api/verdict/example`, `/api/regime/example`, `/api/honeypot-deep/example` (same at `/api/verdict-deep/example`), `/api/truck/fuel-surcharge/example`, `/api/pay/should-i-pay/example` (static examples of the paid JSON, not live reads), `/api/seller/reputation/status`, `/track`, `/api/stats`, `/api/traffic`, `/api/sales`, `/api/proof/pubkey`, `/api/receipt/verify`, `/llms.txt`, `/openapi.json`, `/.well-known/x402`, `/.well-known/agent.json`, `/.well-known/agent-card.json`.

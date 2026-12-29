@@ -40,7 +40,7 @@ const EXACT = new Set([
     '/api/regime',
     '/api/brief',
     '/api/daily',
-    '/api/verdict/example',
+    '/api/verdict/example', '/api/regime/example', '/api/honeypot-deep/example', '/api/verdict-deep/example', '/api/truck/fuel-surcharge/example', '/api/pay/should-i-pay/example',
     '/api/rwa',
     '/api/govcontracts',
     '/api/govcontracts/status',
